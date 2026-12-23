@@ -138,7 +138,10 @@ interface BufferedAction {
 const LANE_XS = ROAD_LANE_CENTERS.map((r) => Math.round(r * GAME_WIDTH));
 
 const BASE_SPEED = 295;
-const MAX_SPEED = 595;
+// Tope máximo justo de velocidad (difícil pero siempre posible y esquivable)
+const MAX_SPEED = 520;
+// Distancia (m) a la que la velocidad y frecuencia alcanzan su tope fijo (no acelera infinito)
+const DIFFICULTY_CAP_DISTANCE = 1100;
 const GRAVITY = 1520;
 const JUMP_VELOCITY = 545;
 const MAGNET_DURATION = 9.0;
@@ -706,12 +709,12 @@ export class GameEngine {
       return;
     }
 
-    // Curva de velocidad progresiva suave
-    const speedProgress = Math.min(1, this.distance / 1500);
+    // Curva de dificultad progresiva con tope fijo justo (se mantiene en MAX_SPEED sin acelerar infinito)
+    const speedProgress = Math.min(1, this.distance / DIFFICULTY_CAP_DISTANCE);
     const targetSpeed = BASE_SPEED + (MAX_SPEED - BASE_SPEED) * Math.pow(speedProgress, 0.85);
-    this.speed += (targetSpeed - this.speed) * Math.min(1, dt * 2.5);
-    const speedRatio = (this.speed - BASE_SPEED) / (MAX_SPEED - BASE_SPEED);
-    this.audio.setRunSpeedFactor(1 + speedRatio * 0.22);
+    this.speed = Math.min(MAX_SPEED, this.speed + (targetSpeed - this.speed) * Math.min(1, dt * 2.5));
+    const speedRatio = Math.min(1, Math.max(0, (this.speed - BASE_SPEED) / (MAX_SPEED - BASE_SPEED)));
+    this.audio.setRunSpeedFactor(1 + speedRatio * 0.2);
 
     // Avance de pista, distancia, racha limpia y score
     const dy = this.speed * dt;
@@ -871,9 +874,9 @@ export class GameEngine {
   private spawnNextPattern(): void {
     this.patternCount += 1;
     this.patternsSinceBone += 1;
-    const speedRatio = (this.speed - BASE_SPEED) / (MAX_SPEED - BASE_SPEED);
-    // Separacion garantizada y escalada con la velocidad actual (reaccion + aterrizaje limpios)
-    const baseGap = Math.round(Math.max(210, this.speed * 0.56 + 44));
+    const speedRatio = Math.min(1, Math.max(0, (this.speed - BASE_SPEED) / (MAX_SPEED - BASE_SPEED)));
+    // Frecuencia con tope justo: escala con velocidad pero garantiza siempre espacio de reacción y aterrizaje
+    const baseGap = Math.round(Math.max(225, this.speed * 0.62 + 36));
     const baseY = this.nextPatternY - baseGap;
 
     // Seleccion de carril libre respetando fluidez con lastOpenLane a velocidades altas

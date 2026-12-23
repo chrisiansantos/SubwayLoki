@@ -5,6 +5,7 @@ import { ACCESSORIES, type AccessoryDefinition } from './data/accessories';
 import { ACHIEVEMENTS, type AchievementDefinition } from './data/achievements';
 import { BIRTHDAY_LETTERS } from './data/messages';
 import { createMissionSet, type ActiveMissionState } from './data/missions';
+import { getScaledPrice } from './data/pricing';
 import { SKINS, type SkinDefinition } from './data/skins';
 import { getLeagueForTrophies, TROPHY_MILESTONES, type TrophyMilestone } from './data/trophies';
 import { assetLoader, resolveAssetUrl } from './game/AssetLoader';
@@ -65,6 +66,10 @@ export function App() {
 
   const enqueueToast = useCallback((toast: Omit<ToastMessage, 'id'>) => {
     setToastQueue((prev) => [...prev, { ...toast, id: `${Date.now()}_${Math.random()}` }]);
+  }, []);
+
+  const dismissToast = useCallback(() => {
+    setToastQueue((prev) => prev.slice(1));
   }, []);
 
   useEffect(() => {
@@ -283,13 +288,14 @@ export function App() {
   };
 
   const handleBuySkin = (skin: SkinDefinition) => {
+    const price = getScaledPrice(skin.unlockCostCoins);
     updateSave((prev) => {
       if (skin.requiredTrophies && prev.trophies < skin.requiredTrophies) return prev;
-      if (prev.coins < skin.unlockCostCoins || prev.unlockedSkins.includes(skin.id)) return prev;
+      if (prev.coins < price || prev.unlockedSkins.includes(skin.id)) return prev;
       audioManager.playUnlock();
       return {
         ...prev,
-        coins: prev.coins - skin.unlockCostCoins,
+        coins: prev.coins - price,
         unlockedSkins: [...prev.unlockedSkins, skin.id],
         equippedSkinId: skin.id,
       };
@@ -320,21 +326,22 @@ export function App() {
   };
 
   const handleBuyAccessory = (acc: AccessoryDefinition) => {
+    const price = getScaledPrice(acc.costCoins);
     updateSave((prev) => {
-      if (prev.coins < acc.costCoins || prev.unlockedAccessories.includes(acc.id)) return prev;
+      if (prev.coins < price || prev.unlockedAccessories.includes(acc.id)) return prev;
       audioManager.playUnlock();
       const nextAccs = [...prev.unlockedAccessories, acc.id];
       if (acc.owner === 'valentina') {
         return {
           ...prev,
-          coins: prev.coins - acc.costCoins,
+          coins: prev.coins - price,
           unlockedAccessories: nextAccs,
           equippedValentinaSlots: { ...prev.equippedValentinaSlots, [acc.slot]: acc.id },
         };
       }
       return {
         ...prev,
-        coins: prev.coins - acc.costCoins,
+        coins: prev.coins - price,
         unlockedAccessories: nextAccs,
         equippedLokiSlots: { ...prev.equippedLokiSlots, [acc.slot]: acc.id },
       };
@@ -418,13 +425,13 @@ export function App() {
         (s) =>
           !save.unlockedSkins.includes(s.id) &&
           (!s.requiredTrophies || save.trophies >= s.requiredTrophies) &&
-          save.coins >= s.unlockCostCoins,
+          save.coins >= getScaledPrice(s.unlockCostCoins),
       ) ||
       ACCESSORIES.some(
         (a) =>
           a.unlockSource === 'coins' &&
           !save.unlockedAccessories.includes(a.id) &&
-          save.coins >= a.costCoins,
+          save.coins >= getScaledPrice(a.costCoins),
       );
     return { claimableTrophies, claimableAchievements, unreadLetters, hasAffordableClosetItem };
   }, [save]);
@@ -457,7 +464,7 @@ export function App() {
 
   return (
     <main className="app-viewport">
-      <ToastBanner toast={activeToast} />
+      <ToastBanner toast={activeToast} onDismiss={dismissToast} />
 
       {screen === 'home' && (
         <HomeScreen

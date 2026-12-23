@@ -1,6 +1,12 @@
 /**
  * Metadatos generados automaticamente por scripts/process-assets.mjs.
  * Contiene las dimensiones reales de cada spritesheet y los centros exactos de carril del escenario.
+ *
+ * Para agregar nuevos assets (ej. nuevos obstáculos, accesorios de bajos bits u outfits corriendo
+ * Jeans, Psicologa, Cumple, Deportiva, Hoodie):
+ * 1. Añade los PNG/WebP optimizados en public/assets/{sprites|items|obstacles|backgrounds|screens}/.
+ * 2. Registra la clave aquí en SPRITE_SHEETS o STATIC_ASSETS.
+ * 3. AssetLoader precargará automáticamente cualquier clave registrada aquí.
  */
 
 export const ROAD_LANE_CENTERS = [0.356, 0.5, 0.642] as const;
@@ -17,6 +23,11 @@ export const SPRITE_SHEETS = {
   obstacles: { path: 'assets/obstacles/obstacles_collectibles.png', cols: 4, rows: 2, cellSize: 128 },
   lokiAccessories: { path: 'assets/items/loki_accessories.png', cols: 4, rows: 3, cellSize: 96 },
   valentinaAccessories: { path: 'assets/items/valentina_accessories.png', cols: 4, rows: 3, cellSize: 96 },
+  // Espacios listos para futuras hojas:
+  // valentinaCumple / valentinaCumpleRunJump
+  // valentinaDeportiva / valentinaDeportivaRunJump
+  // valentinaHoodie / valentinaHoodieRunJump
+  // obstaclesExtra / accessoriesLowBit
 } as const;
 
 export const STATIC_ASSETS = {

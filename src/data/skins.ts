@@ -1,15 +1,24 @@
+import type { SpriteSheetKey } from '../game/AssetLoader';
+
 export interface SkinDefinition {
-  id: 'valentina_base' | 'valentina_jeans' | 'valentina_psicologa';
+  id: string;
   name: string;
   subtitle: string;
-  turnaroundKey: 'valentinaBase' | 'valentinaJeans' | 'valentinaPsicologa';
-  runJumpKey: 'valentinaRunJump' | 'valentinaJeansRunJump' | 'valentinaPsicologaRunJump';
+  turnaroundKey: SpriteSheetKey;
+  runJumpKey: SpriteSheetKey;
   unlockCostCoins: number;
   requiredTrophies?: number;
   accentColor: string;
   isDefault?: boolean;
 }
 
+/**
+ * Catálogo modular de outfits de Valentina.
+ * Para añadir nuevos outfits (ej. Cumple, Deportiva, Hoodie):
+ * 1. Coloca los originales en Sprites/ y ejecútalos con scripts/process-assets.mjs.
+ * 2. Registra sus hojas en src/data/spriteAtlas.ts (SPRITE_SHEETS).
+ * 3. Agrega la entrada aquí (el cargador AssetLoader y el Armario los detectan automáticamente).
+ */
 export const SKINS: SkinDefinition[] = [
   {
     id: 'valentina_base',
@@ -40,6 +49,10 @@ export const SKINS: SkinDefinition[] = [
     requiredTrophies: 250,
     accentColor: '#ff595e',
   },
+  // TODO: Próximos outfits listos para registrar cuando lleguen sus sprites:
+  // - valentina_cumple
+  // - valentina_deportiva
+  // - valentina_hoodie
 ];
 
 export function getSkinById(id: string): SkinDefinition {

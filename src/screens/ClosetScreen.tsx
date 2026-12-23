@@ -4,6 +4,7 @@ import { PixelButton } from '../components/PixelButton';
 import { BackPixelIcon, CheckPixelIcon, LockPixelIcon, TrophyPixelIcon } from '../components/PixelIcons';
 import { SpriteCell } from '../components/SpriteCell';
 import { ACCESSORIES, type AccessoryDefinition, type AccessoryOwner } from '../data/accessories';
+import { getScaledPrice } from '../data/pricing';
 import { SKINS, type SkinDefinition } from '../data/skins';
 import { OBSTACLE_CELLS } from '../data/spriteAtlas';
 import type { SaveDataV1 } from '../services/storage';
@@ -94,10 +95,11 @@ export function ClosetScreen({
             </h2>
             <div className="grid grid-cols-3 gap-2">
               {SKINS.map((skin) => {
+                const skinPrice = getScaledPrice(skin.unlockCostCoins);
                 const unlocked = save.unlockedSkins.includes(skin.id);
                 const equipped = save.equippedSkinId === skin.id;
                 const needsTrophies = Boolean(skin.requiredTrophies && save.trophies < skin.requiredTrophies);
-                const canAfford = save.coins >= skin.unlockCostCoins && !needsTrophies;
+                const canAfford = save.coins >= skinPrice && !needsTrophies;
 
                 return (
                   <div
@@ -129,7 +131,7 @@ export function ClosetScreen({
                             <TrophyPixelIcon size={10} />
                             <span>{skin.requiredTrophies}</span>
                           </span>
-                          <span className="text-[#fff6e0]/75">+ {skin.unlockCostCoins}</span>
+                          <span className="text-[#fff6e0]/75">+ {skinPrice}</span>
                         </div>
                       ) : (
                         <PixelButton
@@ -144,7 +146,7 @@ export function ClosetScreen({
                             row={OBSTACLE_CELLS.coin.row}
                             size={12}
                           />
-                          <span>{skin.unlockCostCoins}</span>
+                          <span>{skinPrice}</span>
                         </PixelButton>
                       )}
                     </div>
@@ -162,10 +164,11 @@ export function ClosetScreen({
           </h2>
           <div className="grid grid-cols-3 gap-2">
             {ownerAccessories.map((acc) => {
+              const accPrice = getScaledPrice(acc.costCoins);
               const unlocked = save.unlockedAccessories.includes(acc.id);
               const equipped = currentSlots[acc.slot] === acc.id;
               const isTrophyExclusive = acc.unlockSource === 'trophy' && !unlocked;
-              const canAfford = save.coins >= acc.costCoins;
+              const canAfford = save.coins >= accPrice;
 
               return (
                 <div
@@ -213,7 +216,7 @@ export function ClosetScreen({
                           row={OBSTACLE_CELLS.coin.row}
                           size={12}
                         />
-                        <span>{acc.costCoins}</span>
+                        <span>{accPrice}</span>
                       </PixelButton>
                     )}
                   </div>

@@ -48,7 +48,7 @@ export function HomeScreen({
       {/* Fondo ilustrado 9:16 con sutil paralaje/movimiento vivo */}
       <img
         src={resolveAssetUrl(STATIC_ASSETS.homeBg)}
-        alt="Bucaramanga SubwayLoki"
+        alt="SubwayLoki"
         className="pixelated animate-pixel-sway pointer-events-none absolute inset-0 h-full w-full object-cover object-center"
       />
 
@@ -96,15 +96,12 @@ export function HomeScreen({
           </button>
         </div>
 
-        {/* Logo flotante animado en el cielo limpio de Bucaramanga */}
-        <div className="mt-2 flex flex-col items-center">
-          <span className="pixel-text-shadow mb-0.5 text-[10px] font-bold uppercase tracking-[0.22em] text-[#ffca3a]">
-            BUCARAMANGA 16-BIT
-          </span>
+        {/* Logo flotante animado en el cielo limpio */}
+        <div className="mt-3 flex flex-col items-center">
           <img
             src={resolveAssetUrl(STATIC_ASSETS.logo)}
             alt="SubwayLoki"
-            className="pixelated animate-pixel-float w-[82%] max-w-[300px] drop-shadow-[0_6px_0_rgba(36,25,46,0.65)]"
+            className="pixelated animate-pixel-float w-[84%] max-w-[310px] drop-shadow-[0_6px_0_rgba(36,25,46,0.65)]"
           />
         </div>
       </header>

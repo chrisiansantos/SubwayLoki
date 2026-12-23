@@ -91,7 +91,7 @@ export const BIRTHDAY_LETTERS: BirthdayLetter[] = [
 ];
 
 export const GAME_MESSAGES = {
-  appSubtitle: 'Bucaramanga 16-bit',
+  appSubtitle: '16-bit',
   gameOverTaglines: [
     '¡Loki te atrapó a punta de lametazos!',
     'Misión fallida... ¡pero Loki está feliz!',
