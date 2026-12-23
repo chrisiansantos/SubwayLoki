@@ -1550,6 +1550,63 @@ export const STATIC_ASSETS = {
   logo: 'assets/screens/logo.png',
 } as const;
 
+export const LOKI_RUN_ACCESSORY_SHEETS: Record<
+  string,
+  { path: string; cols: 4; rows: 1; cellSize: 128 }
+> = {
+  loki_bandana_red: { path: 'assets/sprites/loki/loki_bandana_red.png', cols: 4, rows: 1, cellSize: 128 },
+  loki_bandana_yellow: { path: 'assets/sprites/loki/loki_bandana_yellow.png', cols: 4, rows: 1, cellSize: 128 },
+  loki_bandana_pink: { path: 'assets/sprites/loki/loki_bandana_pink.png', cols: 4, rows: 1, cellSize: 128 },
+  loki_bandana_confetti: { path: 'assets/sprites/loki/loki_bandana_confetti.png', cols: 4, rows: 1, cellSize: 128 },
+  loki_collar_bell: { path: 'assets/sprites/loki/loki_collar_bell.png', cols: 4, rows: 1, cellSize: 128 },
+  loki_collar_bone: { path: 'assets/sprites/loki/loki_collar_bone.png', cols: 4, rows: 1, cellSize: 128 },
+  loki_chain_gold: { path: 'assets/sprites/loki/loki_chain_gold.png', cols: 4, rows: 1, cellSize: 128 },
+  loki_bowtie_black: { path: 'assets/sprites/loki/loki_bowtie_black.png', cols: 4, rows: 1, cellSize: 128 },
+  loki_crown: { path: 'assets/sprites/loki/loki_crown.png', cols: 4, rows: 1, cellSize: 128 },
+  loki_party_hat: { path: 'assets/sprites/loki/loki_party_hat.png', cols: 4, rows: 1, cellSize: 128 },
+  loki_shades: { path: 'assets/sprites/loki/loki_shades.png', cols: 4, rows: 1, cellSize: 128 },
+  loki_harness_red: { path: 'assets/sprites/loki/loki_harness_red.png', cols: 4, rows: 1, cellSize: 128 },
+};
+
+export const VALENTINA_RUN_ACCESSORY_SPRITES: Record<string, Record<string, string>> = {
+  valentina_base: {
+    val_crown: 'assets/sprites/valentina/outfit_1/val_crown.png',
+    val_bow_black: 'assets/sprites/valentina/outfit_1/val_bow_black.png',
+    val_bucket_hat: 'assets/sprites/valentina/outfit_1/val_bucket_hat.png',
+    val_glasses_classic: 'assets/sprites/valentina/outfit_1/val_glasses_classic.png',
+    val_bracelet_silver: 'assets/sprites/valentina/outfit_1/val_bracelet_silver.png',
+  },
+  valentina_psicologa: {
+    val_crown: 'assets/sprites/valentina/outfit_2/val_crown.png',
+    val_party_hat: 'assets/sprites/valentina/outfit_2/val_party_hat.png',
+    val_bow_black: 'assets/sprites/valentina/outfit_2/val_bow_black.png',
+    val_bucket_hat: 'assets/sprites/valentina/outfit_2/val_bucket_hat.png',
+    val_glasses_classic: 'assets/sprites/valentina/outfit_2/val_glasses_classic.png',
+    val_earrings_butterfly: 'assets/sprites/valentina/outfit_2/val_earrings_butterfly.png',
+    val_bracelet_silver: 'assets/sprites/valentina/outfit_2/val_bracelet_silver.png',
+  },
+  valentina_jeans: {
+    val_crown: 'assets/sprites/valentina/outfit_3/val_crown.png',
+    val_party_hat: 'assets/sprites/valentina/outfit_3/val_party_hat.png',
+    val_bow_black: 'assets/sprites/valentina/outfit_3/val_bow_black.png',
+    val_bucket_hat: 'assets/sprites/valentina/outfit_3/val_bucket_hat.png',
+    val_glasses_classic: 'assets/sprites/valentina/outfit_3/val_glasses_classic.png',
+    val_bag_black: 'assets/sprites/valentina/outfit_3/val_bag_black.png',
+    val_earrings_butterfly: 'assets/sprites/valentina/outfit_3/val_earrings_butterfly.png',
+    val_bracelet_silver: 'assets/sprites/valentina/outfit_3/val_bracelet_silver.png',
+  },
+  valentina_cumple: {
+    val_crown: 'assets/sprites/valentina/outfit_4/val_crown.png',
+    val_party_hat: 'assets/sprites/valentina/outfit_4/val_party_hat.png',
+    val_bow_black: 'assets/sprites/valentina/outfit_4/val_bow_black.png',
+    val_bucket_hat: 'assets/sprites/valentina/outfit_4/val_bucket_hat.png',
+    val_glasses_classic: 'assets/sprites/valentina/outfit_4/val_glasses_classic.png',
+    val_headphones_pink: 'assets/sprites/valentina/outfit_4/val_headphones_pink.png',
+    val_earrings_butterfly: 'assets/sprites/valentina/outfit_4/val_earrings_butterfly.png',
+    val_bracelet_silver: 'assets/sprites/valentina/outfit_4/val_bracelet_silver.png',
+  },
+};
+
 export const OBSTACLE_CELLS = {
   cone: { sheet: 'obstacles' as const, col: 0, row: 0 },
   bench: { sheet: 'obstacles' as const, col: 1, row: 0 },

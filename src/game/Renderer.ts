@@ -2,46 +2,23 @@ import {
   ACCESSORIES,
   type AccessoryDefinition,
   type AccessoryOwner,
-  type AccessorySlot,
   type LokiBackOverlay,
 } from '../data/accessories';
+import {
+  ALLOW_MULTIPLE_ACCESSORIES,
+  getActiveAccessory,
+} from '../data/equipment';
 
 /**
  * Selecciona el accesorio principal para usar las hojas oficiales dibujadas por el artista
- * (wearingFront / wearingBack) sin deformar ni superponer recortes innecesarios.
+ * (wearingFront / wearingBack / loki run strips).
+ * Respeta ALLOW_MULTIPLE_ACCESSORIES: cuando es false, siempre devuelve el único accesorio activo.
  */
 export function pickPrimaryWearingAccessory(
   owner: AccessoryOwner,
   slots: EquippedSlots,
-  view: 'front' | 'back',
 ): AccessoryDefinition | null {
-  const priority: AccessorySlot[] =
-    owner === 'loki'
-      ? view === 'back'
-        ? ['extra', 'neck', 'head']
-        : ['extra', 'neck', 'head', 'eyes']
-      : view === 'back'
-        ? ['head', 'extra', 'eyes', 'neck']
-        : ['head', 'eyes', 'extra', 'neck'];
-
-  for (const slot of priority) {
-    const id = slots[slot];
-    if (!id) continue;
-    // En vista trasera de Loki: si SOLO lleva la pañoleta roja default (sin otros accesorios),
-    // dejamos que use su spritesheet animado 1x4 loki_run_jump que ya la trae pintada!
-    if (
-      owner === 'loki' &&
-      view === 'back' &&
-      id === 'loki_bandana_red' &&
-      !slots.head &&
-      !slots.extra
-    ) {
-      continue;
-    }
-    const acc = ACCESSORIES.find((a) => a.id === id && a.owner === owner);
-    if (acc) return acc;
-  }
-  return null;
+  return getActiveAccessory(slots, owner);
 }
 
 /**
@@ -591,11 +568,12 @@ export class Renderer {
 
   private drawValentina(ctx: CanvasRenderingContext2D, assets: AssetLoader, state: GameStateSnapshot): void {
     const skin = getSkinById(state.equippedSkinId);
-    const primaryWearing = pickPrimaryWearingAccessory('valentina', state.equippedValentinaSlots, 'back');
-    const wearingSheet = primaryWearing ? assets.get(skin.wearingBackKey) : undefined;
+    const activeAcc = pickPrimaryWearingAccessory('valentina', state.equippedValentinaSlots);
+    const runAccPose = activeAcc ? assets.getValentinaRunAccessory(skin.id, activeAcc.id) : undefined;
+    const wearingSheet = activeAcc ? assets.get(skin.wearingBackKey) : undefined;
     const runSheet = assets.get(skin.runJumpKey) ?? assets.get('valentinaRunJump');
-    const useWearing = Boolean(primaryWearing && wearingSheet);
-    if (!useWearing && !runSheet) return;
+    const useSinglePoseAcc = Boolean(activeAcc && (runAccPose || wearingSheet));
+    if (!useSinglePoseAcc && !runSheet) return;
 
     if (state.invulnTimer > 0 && Math.floor(state.time * 20) % 2 === 0) {
       ctx.globalAlpha = 0.55;
@@ -605,7 +583,7 @@ export class Renderer {
     const isAirborne = state.playerZ > 4;
     const isRolling = state.rollTimer > 0 && !isAirborne;
     const stridePhase = state.animCycle * 11.2;
-    const sim = useWearing
+    const sim = useSinglePoseAcc
       ? computeSimulatedRunMotion(stridePhase, isAirborne, isRolling)
       : { bounceY: 0, swayTilt: 0, stepScaleX: 1, stepScaleY: 1, shadowPulse: 1 };
 
@@ -658,38 +636,56 @@ export class Renderer {
     ctx.translate(groundX, groundY - state.playerZ - sim.bounceY + rollDrop);
     ctx.rotate(state.tiltAngle + sim.swayTilt);
 
-    if (useWearing && primaryWearing && wearingSheet) {
-      // Escala 1.14 exacta medida por pixel para igualar cuerpo de 59px -> 67px sin salto de tamaño
-      const cSize = SPRITE_SHEETS[skin.wearingBackKey].cellSize;
+    if (useSinglePoseAcc && activeAcc) {
+      // Priorizar sprite exclusivo corriendo (Valentinca_con_accesorios_corriendo_todas_las_ropas);
+      // si esa combinación no existe en la hoja, fallback limpio a valentina_*_wearing_back.png.
       const wearW = Math.round(drawW * 1.14);
       const wearH = Math.round(drawH * 1.14);
-      ctx.drawImage(
-        wearingSheet,
-        primaryWearing.gridCol * cSize,
-        primaryWearing.gridRow * cSize,
-        cSize,
-        cSize,
-        Math.round(-wearW / 2),
-        Math.round(-wearH + 7),
-        wearW,
-        wearH,
-      );
+      if (runAccPose) {
+        ctx.drawImage(
+          runAccPose,
+          0,
+          0,
+          runAccPose.width,
+          runAccPose.height,
+          Math.round(-wearW / 2),
+          Math.round(-wearH + 7),
+          wearW,
+          wearH,
+        );
+      } else if (wearingSheet) {
+        const cSize = SPRITE_SHEETS[skin.wearingBackKey].cellSize;
+        ctx.drawImage(
+          wearingSheet,
+          activeAcc.gridCol * cSize,
+          activeAcc.gridRow * cSize,
+          cSize,
+          cSize,
+          Math.round(-wearW / 2),
+          Math.round(-wearH + 7),
+          wearW,
+          wearH,
+        );
+      }
 
-      // Superponer solo slots secundarios adicionales si equipó más de 1 accesorio
-      drawEquippedAccessories(
-        ctx,
-        assets,
-        'valentina',
-        state.equippedValentinaSlots,
-        'back',
-        0,
-        Math.round(-drawH + 8),
-        drawW,
-        drawH,
-        0,
-        { skin, skipSlot: primaryWearing.slot, usingWearingSheet: true },
-      );
+      // Cero superposición en modo exclusivo (ALLOW_MULTIPLE_ACCESSORIES = false)
+      if (ALLOW_MULTIPLE_ACCESSORIES) {
+        drawEquippedAccessories(
+          ctx,
+          assets,
+          'valentina',
+          state.equippedValentinaSlots,
+          'back',
+          0,
+          Math.round(-drawH + 8),
+          drawW,
+          drawH,
+          0,
+          { skin, skipSlot: activeAcc.slot, usingWearingSheet: true },
+        );
+      }
     } else if (runSheet) {
+      // Estado Ninguno / Base: animación original 1x4 completa del outfit sin accesorios superpuestos
       const cellSize = SPRITE_SHEETS[skin.runJumpKey].cellSize;
       const runOrder = [0, 1, 2, 1];
       const frame = isAirborne ? 3 : runOrder[Math.floor(state.animCycle * 10) % 4];
@@ -703,21 +699,6 @@ export class Renderer {
         Math.round(-drawH + 8),
         drawW,
         drawH,
-      );
-
-      const strideBob = isAirborne ? -Math.round(drawH * 0.07) : frame === 1 ? 1 : -1;
-      drawEquippedAccessories(
-        ctx,
-        assets,
-        'valentina',
-        state.equippedValentinaSlots,
-        'back',
-        0,
-        Math.round(-drawH + 8),
-        drawW,
-        drawH,
-        strideBob,
-        { skin },
       );
     }
 
@@ -766,21 +747,21 @@ export class Renderer {
     const runSheet = assets.get('lokiRunJump');
     const actionSheet = assets.get('lokiActions');
     const wearingBackSheet = assets.get('lokiWearingBack');
-    const primaryWearing = pickPrimaryWearingAccessory('loki', state.equippedLokiSlots, 'back');
-    if (!runSheet && !wearingBackSheet) return;
+    const activeAcc = pickPrimaryWearingAccessory('loki', state.equippedLokiSlots);
+    const accRunStrip = activeAcc ? assets.getLokiRunAccessory(activeAcc.id) : undefined;
+    if (!accRunStrip && !runSheet && !wearingBackSheet) return;
 
     const baseSize = 58;
     const gx = Math.round(state.lokiX);
     const gy = Math.round(state.lokiY);
     const lz = state.lokiZ;
     const isAirborne = lz > 10 || state.catching;
-
-    // Mantener hoja oficial loki_wearing_back también al atrapar (evita fallback procedural)
-    const useWearing = Boolean(primaryWearing && wearingBackSheet);
     const speedAnim = state.alertTimer > 0 || state.catching ? 13 : 10.5;
-    const sim = useWearing
+
+    const useFallbackPose = Boolean(activeAcc && !accRunStrip && wearingBackSheet);
+    const sim = useFallbackPose
       ? computeSimulatedRunMotion(state.animCycle * speedAnim, isAirborne, false)
-      : { bounceY: 0, swayTilt: 0, stepScaleX: 1, stepScaleY: 1, shadowPulse: 1 };
+      : { bounceY: 0, swayTilt: 0, stepScaleX: isAirborne ? 0.94 : 1, stepScaleY: isAirborne ? 1.07 : 1, shadowPulse: 1 };
 
     const shadowScale = Math.max(0.45, 1 - lz / 110) * sim.shadowPulse;
     ctx.fillStyle = 'rgba(27, 22, 48, 0.38)';
@@ -793,15 +774,32 @@ export class Renderer {
     const lokiTilt = Math.max(-0.18, Math.min(0.18, (state.playerX - state.lokiX) * 0.0025));
     ctx.rotate(lokiTilt + sim.swayTilt);
 
-    if (useWearing && primaryWearing && wearingBackSheet) {
+    if (activeAcc && accRunStrip) {
+      // Animación real de 4 frames corriendo/saltando de Loki con el accesorio equipado!
+      const cellSize = 128;
+      const frame = isAirborne ? 3 : Math.floor(state.animCycle * speedAnim) % 4;
+      const drawW = Math.round(baseSize * 1.04 * sim.stepScaleX);
+      const drawH = Math.round(baseSize * 1.04 * sim.stepScaleY);
+      ctx.drawImage(
+        accRunStrip,
+        frame * cellSize,
+        0,
+        cellSize,
+        cellSize,
+        Math.round(-drawW / 2),
+        Math.round(-drawH + 9),
+        drawW,
+        drawH,
+      );
+    } else if (activeAcc && wearingBackSheet) {
+      // Fallback defensivo si la hoja de 4 frames no existiera
       const cSize = SPRITE_SHEETS.lokiWearingBack.cellSize;
-      // Escala 1.02 sobre baseSize=58 para proporción natural Jack Russell vs Valentina (44px vs 59px)
       const drawW = Math.round(baseSize * 1.02 * sim.stepScaleX);
       const drawH = Math.round(baseSize * 1.02 * sim.stepScaleY);
       ctx.drawImage(
         wearingBackSheet,
-        primaryWearing.gridCol * cSize,
-        primaryWearing.gridRow * cSize,
+        activeAcc.gridCol * cSize,
+        activeAcc.gridRow * cSize,
         cSize,
         cSize,
         Math.round(-drawW / 2),
@@ -809,27 +807,12 @@ export class Renderer {
         drawW,
         drawH,
       );
-
-      // Si además lleva corona/gorro junto con hoodie/collar, superponer solo el slot secundario de cabeza
-      drawEquippedAccessories(
-        ctx,
-        assets,
-        'loki',
-        state.equippedLokiSlots,
-        'back',
-        0,
-        Math.round(-drawH + 9),
-        drawW,
-        drawH,
-        Math.round(drawH * 0.02),
-        { skipSlot: primaryWearing.slot, usingWearingSheet: true },
-      );
     } else if (runSheet) {
+      // Estado Ninguno / Base: spritesheet original de 4 frames sin ningún accesorio encima
       const useLeapSprite = Boolean(actionSheet && isAirborne);
       const sheet = useLeapSprite && actionSheet ? actionSheet : runSheet;
       const cellSize = useLeapSprite ? SPRITE_SHEETS.lokiActions.cellSize : SPRITE_SHEETS.lokiRunJump.cellSize;
-      const gallopOrder = [0, 1, 2, 3];
-      const frame = useLeapSprite ? 1 : gallopOrder[Math.floor(state.animCycle * speedAnim) % 4];
+      const frame = useLeapSprite ? 1 : Math.floor(state.animCycle * speedAnim) % 4;
 
       ctx.drawImage(
         sheet,
@@ -838,30 +821,9 @@ export class Renderer {
         cellSize,
         cellSize,
         Math.round(-baseSize / 2),
-        Math.round(-baseSize + 10),
+        Math.round(-baseSize + 9),
         baseSize,
         baseSize,
-      );
-
-      const frameBob = useLeapSprite
-        ? -Math.round(baseSize * 0.05)
-        : frame === 1
-          ? Math.round(baseSize * 0.09)
-          : frame === 3
-            ? -Math.round(baseSize * 0.04)
-            : 0;
-
-      drawEquippedAccessories(
-        ctx,
-        assets,
-        'loki',
-        state.equippedLokiSlots,
-        'back',
-        0,
-        Math.round(-baseSize + 10),
-        baseSize,
-        baseSize,
-        frameBob,
       );
     }
 

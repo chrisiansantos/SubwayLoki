@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { AccessoryOwner } from '../data/accessories';
+import { ALLOW_MULTIPLE_ACCESSORIES } from '../data/equipment';
 import { getSkinById } from '../data/skins';
 import { SPRITE_SHEETS } from '../data/spriteAtlas';
 import { assetLoader } from '../game/AssetLoader';
@@ -19,8 +20,11 @@ interface CharacterPreviewProps {
 
 /**
  * Escenario mini animado 16-bit para el Armario con relación 1:1 cuadrada exacta.
- * Usa las hojas oficiales wearingFront / wearingBack para los 4 outfits de Valentina y Loki
- * con escalas calibradas al píxel (0 saltos de tamaño al cambiar accesorios) y simulación de carrera viva.
+ * Respeta el equipamiento exclusivo (ALLOW_MULTIPLE_ACCESSORIES = false):
+ * - Loki corriendo reproduce su animación real de 4 frames (assets/sprites/loki/<id>.png) para los 12 accesorios.
+ * - Valentina corriendo usa su sprite dedicado por outfit + accesorio (assets/sprites/valentina/outfit_1..4/<id>.png)
+ *   o fallback automático limpio a valentina_*_wearing_back.png.
+ * - Sin accesorio (Ninguno / Base): muestra los sprites originales limpios sin ningún accesorio encima.
  */
 export function CharacterPreview({ owner, skinId, slots, mode }: CharacterPreviewProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -74,16 +78,15 @@ export function CharacterPreview({ owner, skinId, slots, mode }: CharacterPrevie
 
       const drawSize = owner === 'loki' ? 114 : 118;
       const idleBob = mode === 'front' ? Math.round(Math.sin(t * 4.0) * 2.5) : 0;
-      const view = mode === 'front' ? 'front' : 'back';
-      const primaryWearing = pickPrimaryWearingAccessory(owner, slots, view);
+      const activeAcc = pickPrimaryWearingAccessory(owner, slots);
 
-      const sim =
-        mode === 'run' && primaryWearing
-          ? computeSimulatedRunMotion(t * 11.2, false, false)
-          : { bounceY: 0, swayTilt: 0, stepScaleX: 1, stepScaleY: 1, shadowPulse: 1 };
+      // Solo Valentina en modo carrera con accesorio (pose única) usa movimiento simulado; Loki usa 4 frames reales!
+      const useValSim = owner === 'valentina' && mode === 'run' && Boolean(activeAcc);
+      const sim = useValSim
+        ? computeSimulatedRunMotion(t * 11.2, false, false)
+        : { bounceY: 0, swayTilt: 0, stepScaleX: 1, stepScaleY: 1, shadowPulse: 1 };
 
       if (mode === 'front') {
-        // Pedestal 16-bit con aro plateado-rosado sutil y centro cálido
         ctx.fillStyle = '#24192e';
         ctx.beginPath();
         ctx.ellipse(cx, baseY + 2, 54, 13, 0, 0, Math.PI * 2);
@@ -111,17 +114,16 @@ export function CharacterPreview({ owner, skinId, slots, mode }: CharacterPrevie
         const skin = getSkinById(skinId);
         if (mode === 'front') {
           const topY = Math.round(baseY - drawSize + 10 + idleBob);
-          const wearingImg = primaryWearing ? assetLoader.get(skin.wearingFrontKey) : undefined;
+          const wearingImg = activeAcc ? assetLoader.get(skin.wearingFrontKey) : undefined;
 
-          if (primaryWearing && wearingImg) {
-            // Escala 1.14 y offset +9 calibrados por pixel (0px de salto vertical en los pies!)
+          if (activeAcc && wearingImg) {
             const cSize = SPRITE_SHEETS[skin.wearingFrontKey].cellSize;
             const wearDraw = Math.round(drawSize * 1.14);
             const wearTopY = Math.round(baseY - wearDraw + 9 + idleBob);
             ctx.drawImage(
               wearingImg,
-              primaryWearing.gridCol * cSize,
-              primaryWearing.gridRow * cSize,
+              activeAcc.gridCol * cSize,
+              activeAcc.gridRow * cSize,
               cSize,
               cSize,
               Math.round(cx - wearDraw / 2),
@@ -129,25 +131,25 @@ export function CharacterPreview({ owner, skinId, slots, mode }: CharacterPrevie
               wearDraw,
               wearDraw,
             );
-            drawEquippedAccessories(ctx, assetLoader, 'valentina', slots, 'front', cx, topY, drawSize, drawSize, 0, {
-              skin,
-              skipSlot: primaryWearing.slot,
-              usingWearingSheet: true,
-            });
+            if (ALLOW_MULTIPLE_ACCESSORIES) {
+              drawEquippedAccessories(ctx, assetLoader, 'valentina', slots, 'front', cx, topY, drawSize, drawSize, 0, {
+                skin,
+                skipSlot: activeAcc.slot,
+                usingWearingSheet: true,
+              });
+            }
           } else {
             const img = assetLoader.get(skin.turnaroundKey);
             if (img) {
               const cSize = SPRITE_SHEETS[skin.turnaroundKey].cellSize;
               ctx.drawImage(img, 0, 0, cSize, cSize, Math.round(cx - drawSize / 2), topY, drawSize, drawSize);
-              drawEquippedAccessories(ctx, assetLoader, 'valentina', slots, 'front', cx, topY, drawSize, drawSize, 0, {
-                skin,
-              });
             }
           }
         } else {
-          const wearingBackImg = primaryWearing ? assetLoader.get(skin.wearingBackKey) : undefined;
-          if (primaryWearing && wearingBackImg) {
-            const cSize = SPRITE_SHEETS[skin.wearingBackKey].cellSize;
+          const runAccPose = activeAcc ? assetLoader.getValentinaRunAccessory(skin.id, activeAcc.id) : undefined;
+          const wearingBackImg = activeAcc ? assetLoader.get(skin.wearingBackKey) : undefined;
+
+          if (activeAcc && (runAccPose || wearingBackImg)) {
             const wearW = Math.round(drawSize * 1.14 * sim.stepScaleX);
             const wearH = Math.round(drawSize * 1.14 * sim.stepScaleY);
             const baseW = Math.round(drawSize * sim.stepScaleX);
@@ -155,30 +157,47 @@ export function CharacterPreview({ owner, skinId, slots, mode }: CharacterPrevie
             ctx.save();
             ctx.translate(cx, baseY - sim.bounceY);
             ctx.rotate(sim.swayTilt);
-            ctx.drawImage(
-              wearingBackImg,
-              primaryWearing.gridCol * cSize,
-              primaryWearing.gridRow * cSize,
-              cSize,
-              cSize,
-              Math.round(-wearW / 2),
-              Math.round(-wearH + 9),
-              wearW,
-              wearH,
-            );
-            drawEquippedAccessories(
-              ctx,
-              assetLoader,
-              'valentina',
-              slots,
-              'back',
-              0,
-              Math.round(-baseH + 10),
-              baseW,
-              baseH,
-              0,
-              { skin, skipSlot: primaryWearing.slot, usingWearingSheet: true },
-            );
+            if (runAccPose) {
+              ctx.drawImage(
+                runAccPose,
+                0,
+                0,
+                runAccPose.width,
+                runAccPose.height,
+                Math.round(-wearW / 2),
+                Math.round(-wearH + 9),
+                wearW,
+                wearH,
+              );
+            } else if (wearingBackImg) {
+              const cSize = SPRITE_SHEETS[skin.wearingBackKey].cellSize;
+              ctx.drawImage(
+                wearingBackImg,
+                activeAcc.gridCol * cSize,
+                activeAcc.gridRow * cSize,
+                cSize,
+                cSize,
+                Math.round(-wearW / 2),
+                Math.round(-wearH + 9),
+                wearW,
+                wearH,
+              );
+            }
+            if (ALLOW_MULTIPLE_ACCESSORIES) {
+              drawEquippedAccessories(
+                ctx,
+                assetLoader,
+                'valentina',
+                slots,
+                'back',
+                0,
+                Math.round(-baseH + 10),
+                baseW,
+                baseH,
+                0,
+                { skin, skipSlot: activeAcc.slot, usingWearingSheet: true },
+              );
+            }
             ctx.restore();
           } else {
             const img = assetLoader.get(skin.runJumpKey);
@@ -188,34 +207,20 @@ export function CharacterPreview({ owner, skinId, slots, mode }: CharacterPrevie
               const f = frames[Math.floor(t * 9) % 4];
               const topY = Math.round(baseY - drawSize + 10);
               ctx.drawImage(img, f * cSize, 0, cSize, cSize, Math.round(cx - drawSize / 2), topY, drawSize, drawSize);
-              drawEquippedAccessories(
-                ctx,
-                assetLoader,
-                'valentina',
-                slots,
-                'back',
-                cx,
-                topY,
-                drawSize,
-                drawSize,
-                f === 1 ? 1 : -1,
-                { skin },
-              );
             }
           }
         }
       } else {
         if (mode === 'front') {
-          const wearingImg = primaryWearing ? assetLoader.get('lokiWearing') : undefined;
-          if (primaryWearing && wearingImg) {
-            // Escala 0.94 y offset +10 calibrados por pixel para 0px de salto en las patas de Loki!
+          const wearingImg = activeAcc ? assetLoader.get('lokiWearing') : undefined;
+          if (activeAcc && wearingImg) {
             const cSize = SPRITE_SHEETS.lokiWearing.cellSize;
             const wearDraw = Math.round(drawSize * 0.94);
             const wearTopY = Math.round(baseY - wearDraw + 10 + idleBob);
             ctx.drawImage(
               wearingImg,
-              primaryWearing.gridCol * cSize,
-              primaryWearing.gridRow * cSize,
+              activeAcc.gridCol * cSize,
+              activeAcc.gridRow * cSize,
               cSize,
               cSize,
               Math.round(cx - wearDraw / 2),
@@ -223,62 +228,48 @@ export function CharacterPreview({ owner, skinId, slots, mode }: CharacterPrevie
               wearDraw,
               wearDraw,
             );
-            drawEquippedAccessories(
-              ctx,
-              assetLoader,
-              'loki',
-              slots,
-              'front',
-              cx,
-              wearTopY,
-              wearDraw,
-              wearDraw,
-              0,
-              { skipSlot: primaryWearing.slot, usingWearingSheet: true },
-            );
+            if (ALLOW_MULTIPLE_ACCESSORIES) {
+              drawEquippedAccessories(
+                ctx,
+                assetLoader,
+                'loki',
+                slots,
+                'front',
+                cx,
+                wearTopY,
+                wearDraw,
+                wearDraw,
+                0,
+                { skipSlot: activeAcc.slot, usingWearingSheet: true },
+              );
+            }
           } else {
             const img = assetLoader.get('lokiTurnaround');
             if (img) {
               const cSize = SPRITE_SHEETS.lokiTurnaround.cellSize;
               const topY = Math.round(baseY - drawSize + 12 + idleBob);
               ctx.drawImage(img, 0, 0, cSize, cSize, Math.round(cx - drawSize / 2), topY, drawSize, drawSize);
-              drawEquippedAccessories(ctx, assetLoader, 'loki', slots, 'front', cx, topY, drawSize, drawSize, 0);
             }
           }
         } else {
-          const wearingBackImg = primaryWearing ? assetLoader.get('lokiWearingBack') : undefined;
-          if (primaryWearing && wearingBackImg) {
-            const cSize = SPRITE_SHEETS.lokiWearingBack.cellSize;
-            const drawW = Math.round(drawSize * 0.96 * sim.stepScaleX);
-            const drawH = Math.round(drawSize * 0.96 * sim.stepScaleY);
-            ctx.save();
-            ctx.translate(cx, baseY - sim.bounceY);
-            ctx.rotate(sim.swayTilt);
+          const accRunStrip = activeAcc ? assetLoader.getLokiRunAccessory(activeAcc.id) : undefined;
+          if (activeAcc && accRunStrip) {
+            // Animación real de 4 frames de Loki corriendo con el accesorio equipado!
+            const cSize = 128;
+            const f = Math.floor(t * 9) % 4;
+            const runDraw = Math.round(drawSize * 1.02);
+            const topY = Math.round(baseY - runDraw + 11);
             ctx.drawImage(
-              wearingBackImg,
-              primaryWearing.gridCol * cSize,
-              primaryWearing.gridRow * cSize,
-              cSize,
-              cSize,
-              Math.round(-drawW / 2),
-              Math.round(-drawH + 12),
-              drawW,
-              drawH,
-            );
-            drawEquippedAccessories(
-              ctx,
-              assetLoader,
-              'loki',
-              slots,
-              'back',
+              accRunStrip,
+              f * cSize,
               0,
-              Math.round(-drawH + 12),
-              drawW,
-              drawH,
-              Math.round(drawH * 0.02),
-              { skipSlot: primaryWearing.slot, usingWearingSheet: true },
+              cSize,
+              cSize,
+              Math.round(cx - runDraw / 2),
+              topY,
+              runDraw,
+              runDraw,
             );
-            ctx.restore();
           } else {
             const img = assetLoader.get('lokiRunJump');
             if (img) {
@@ -286,9 +277,6 @@ export function CharacterPreview({ owner, skinId, slots, mode }: CharacterPrevie
               const f = Math.floor(t * 9) % 4;
               const topY = Math.round(baseY - drawSize + 12);
               ctx.drawImage(img, f * cSize, 0, cSize, cSize, Math.round(cx - drawSize / 2), topY, drawSize, drawSize);
-              const bob =
-                f === 1 ? Math.round(drawSize * 0.09) : f === 3 ? -Math.round(drawSize * 0.04) : 0;
-              drawEquippedAccessories(ctx, assetLoader, 'loki', slots, 'back', cx, topY, drawSize, drawSize, bob);
             }
           }
         }

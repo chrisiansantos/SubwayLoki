@@ -4,8 +4,9 @@ import { PixelButton } from '../components/PixelButton';
 import { BackPixelIcon, CheckPixelIcon, LockPixelIcon, TrophyPixelIcon } from '../components/PixelIcons';
 import { SpriteCell } from '../components/SpriteCell';
 import { ACCESSORIES, type AccessoryDefinition, type AccessoryOwner } from '../data/accessories';
+import { getActiveAccessory, hasNoAccessoryEquipped } from '../data/equipment';
 import { getScaledPrice } from '../data/pricing';
-import { SKINS, type SkinDefinition } from '../data/skins';
+import { getSkinById, SKINS, type SkinDefinition } from '../data/skins';
 import { OBSTACLE_CELLS } from '../data/spriteAtlas';
 import type { SaveDataV1 } from '../services/storage';
 
@@ -15,6 +16,7 @@ interface ClosetScreenProps {
   onSelectSkin: (skin: SkinDefinition) => void;
   onBuySkin: (skin: SkinDefinition) => void;
   onToggleAccessory: (acc: AccessoryDefinition) => void;
+  onClearAccessories: (owner: AccessoryOwner) => void;
   onBuyAccessory: (acc: AccessoryDefinition) => void;
 }
 
@@ -24,6 +26,7 @@ export function ClosetScreen({
   onSelectSkin,
   onBuySkin,
   onToggleAccessory,
+  onClearAccessories,
   onBuyAccessory,
 }: ClosetScreenProps) {
   const [owner, setOwner] = useState<AccessoryOwner>('valentina');
@@ -31,6 +34,9 @@ export function ClosetScreen({
 
   const ownerAccessories = ACCESSORIES.filter((a) => a.owner === owner);
   const currentSlots = owner === 'valentina' ? save.equippedValentinaSlots : save.equippedLokiSlots;
+  const activeAccessory = getActiveAccessory(currentSlots, owner);
+  const isBaseNone = hasNoAccessoryEquipped(currentSlots, owner);
+  const activeSkin = getSkinById(save.equippedSkinId);
 
   return (
     <section className="flex h-full w-full flex-col bg-[#1b1630]">
@@ -158,15 +164,55 @@ export function ClosetScreen({
           </div>
         )}
 
-        {/* Accesorios 4x3 reales */}
+        {/* Accesorios 4x3 reales + opción Ninguno / Base (equipamiento exclusivo) */}
         <div>
-          <h2 className="mb-2 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#fda4af]">
-            <span className="text-[#cbd5e1]">✦</span>
-            <span>
-              ACCESORIOS DE {owner === 'valentina' ? 'VALENTINA' : 'LOKI'} ({ownerAccessories.length})
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <h2 className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#fda4af]">
+              <span className="text-[#cbd5e1]">✦</span>
+              <span>
+                ACCESORIOS DE {owner === 'valentina' ? 'VALENTINA' : 'LOKI'} ({ownerAccessories.length})
+              </span>
+            </h2>
+            <span className="border border-[#94a3b8]/60 bg-[#2a2042] px-1.5 py-0.5 text-[8px] font-bold uppercase text-[#e2e8f0]">
+              {activeAccessory ? activeAccessory.name : 'NINGUNO / BASE'}
             </span>
-          </h2>
+          </div>
           <div className="grid grid-cols-3 gap-2">
+            {/* Opción Ninguno / Base: quita el accesorio equipado y restaura sprites originales */}
+            <div
+              className={`relative flex flex-col items-center p-2 text-center ${
+                isBaseNone ? 'pixel-card-rose' : 'pixel-card-silver'
+              }`}
+            >
+              <span className="mb-1 border border-[#94a3b8] bg-[#e2e8f0]/80 px-1.5 text-[8px] uppercase text-[#24192e]">
+                Base
+              </span>
+              <SpriteCell
+                sheet={owner === 'valentina' ? activeSkin.turnaroundKey : 'lokiTurnaround'}
+                col={0}
+                row={0}
+                size={48}
+              />
+              <p className="mt-1 flex min-h-[22px] items-center justify-center text-[8px] font-bold leading-[1.15]">
+                Ninguno / Base
+              </p>
+              <div className="mt-1.5 w-full">
+                {isBaseNone ? (
+                  <div className="flex min-h-[36px] items-center justify-center gap-1 border-2 border-[#24192e] bg-[#58b847] py-1 text-[9px] font-bold text-[#24192e]">
+                    <CheckPixelIcon size={11} fillColor="#24192e" />
+                    <span>USANDO</span>
+                  </div>
+                ) : (
+                  <PixelButton
+                    label="USAR"
+                    variant="cyan"
+                    className="min-h-[36px] w-full py-1.5 text-[9px]"
+                    onClick={() => onClearAccessories(owner)}
+                  />
+                )}
+              </div>
+            </div>
+
             {ownerAccessories.map((acc) => {
               const accPrice = getScaledPrice(acc.costCoins);
               const unlocked = save.unlockedAccessories.includes(acc.id);

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SettingsModal } from './components/SettingsModal';
 import { ToastBanner, type ToastMessage } from './components/ToastBanner';
-import { ACCESSORIES, type AccessoryDefinition } from './data/accessories';
+import { ACCESSORIES, type AccessoryDefinition, type AccessoryOwner } from './data/accessories';
 import { ACHIEVEMENTS, type AchievementDefinition } from './data/achievements';
+import { clearEquippedAccessories, toggleEquipAccessory } from './data/equipment';
 import { BIRTHDAY_LETTERS } from './data/messages';
 import { createMissionSet, type ActiveMissionState } from './data/missions';
 import { getScaledPrice } from './data/pricing';
@@ -308,23 +309,24 @@ export function App() {
   const handleToggleAccessory = (acc: AccessoryDefinition) => {
     updateSave((prev) => {
       if (acc.owner === 'valentina') {
-        const current = prev.equippedValentinaSlots[acc.slot];
         return {
           ...prev,
-          equippedValentinaSlots: {
-            ...prev.equippedValentinaSlots,
-            [acc.slot]: current === acc.id ? null : acc.id,
-          },
+          equippedValentinaSlots: toggleEquipAccessory(prev.equippedValentinaSlots, acc, true),
         };
       }
-      const current = prev.equippedLokiSlots[acc.slot];
       return {
         ...prev,
-        equippedLokiSlots: {
-          ...prev.equippedLokiSlots,
-          [acc.slot]: current === acc.id ? null : acc.id,
-        },
+        equippedLokiSlots: toggleEquipAccessory(prev.equippedLokiSlots, acc, true),
       };
+    });
+  };
+
+  const handleClearAccessories = (owner: AccessoryOwner) => {
+    updateSave((prev) => {
+      if (owner === 'valentina') {
+        return { ...prev, equippedValentinaSlots: clearEquippedAccessories() };
+      }
+      return { ...prev, equippedLokiSlots: clearEquippedAccessories() };
     });
   };
 
@@ -339,14 +341,14 @@ export function App() {
           ...prev,
           coins: prev.coins - price,
           unlockedAccessories: nextAccs,
-          equippedValentinaSlots: { ...prev.equippedValentinaSlots, [acc.slot]: acc.id },
+          equippedValentinaSlots: toggleEquipAccessory(prev.equippedValentinaSlots, acc, false),
         };
       }
       return {
         ...prev,
         coins: prev.coins - price,
         unlockedAccessories: nextAccs,
-        equippedLokiSlots: { ...prev.equippedLokiSlots, [acc.slot]: acc.id },
+        equippedLokiSlots: toggleEquipAccessory(prev.equippedLokiSlots, acc, false),
       };
     });
   };
@@ -520,6 +522,7 @@ export function App() {
           onSelectSkin={handleSelectSkin}
           onBuySkin={handleBuySkin}
           onToggleAccessory={handleToggleAccessory}
+          onClearAccessories={handleClearAccessories}
           onBuyAccessory={handleBuyAccessory}
         />
       )}

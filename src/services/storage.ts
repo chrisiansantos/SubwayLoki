@@ -1,5 +1,9 @@
 import { createMissionSet, type ActiveMissionState } from '../data/missions';
-import type { AccessorySlot } from '../data/accessories';
+import {
+  createEmptySlots,
+  enforceEquipmentRules,
+  type EquippedSlots,
+} from '../data/equipment';
 
 /**
  * Persistencia 100% local (sin backend) en localStorage con clave versionada subwayloki_save_v1
@@ -8,7 +12,7 @@ import type { AccessorySlot } from '../data/accessories';
 export const STORAGE_KEY = 'subwayloki_save_v1';
 export const SAVE_VERSION = 1;
 
-export type EquippedSlots = Record<AccessorySlot, string | null>;
+export type { EquippedSlots };
 
 export interface SaveDataV1 {
   version: number;
@@ -60,12 +64,7 @@ export function createDefaultSave(): SaveDataV1 {
     totalPowerUps: 0,
     totalBones: 0,
     equippedSkinId: 'valentina_base',
-    equippedValentinaSlots: {
-      head: null,
-      eyes: null,
-      neck: null,
-      extra: null,
-    },
+    equippedValentinaSlots: createEmptySlots(),
     equippedLokiSlots: {
       head: null,
       eyes: null,
@@ -92,20 +91,28 @@ export function createDefaultSave(): SaveDataV1 {
 
 function normalizeSave(raw: Partial<SaveDataV1>): SaveDataV1 {
   const def = createDefaultSave();
+  // Si el guardado antiguo ya trae equippedValentinaSlots / equippedLokiSlots (incluso con varios accesorios),
+  // aplicar migracion controlada segun ALLOW_MULTIPLE_ACCESSORIES sin perder ningun accesorio comprado!
+  const rawValSlots =
+    raw.equippedValentinaSlots !== undefined ? raw.equippedValentinaSlots : def.equippedValentinaSlots;
+  const rawLokiSlots =
+    raw.equippedLokiSlots !== undefined ? raw.equippedLokiSlots : def.equippedLokiSlots;
+
+  const unlockedAccessories = Array.from(
+    new Set(['loki_bandana_red', ...(raw.unlockedAccessories ?? [])]),
+  );
+
+  const migratedValSlots = enforceEquipmentRules(rawValSlots, 'valentina');
+  const migratedLokiSlots = enforceEquipmentRules(rawLokiSlots, 'loki');
+
   return {
     ...def,
     ...raw,
     version: SAVE_VERSION,
-    equippedValentinaSlots: {
-      ...def.equippedValentinaSlots,
-      ...(raw.equippedValentinaSlots ?? {}),
-    },
-    equippedLokiSlots: {
-      ...def.equippedLokiSlots,
-      ...(raw.equippedLokiSlots ?? {}),
-    },
+    equippedValentinaSlots: migratedValSlots,
+    equippedLokiSlots: migratedLokiSlots,
     unlockedSkins: Array.from(new Set(['valentina_base', ...(raw.unlockedSkins ?? [])])),
-    unlockedAccessories: Array.from(new Set(['loki_bandana_red', ...(raw.unlockedAccessories ?? [])])),
+    unlockedAccessories,
     unlockedAchievements: Array.from(new Set(raw.unlockedAchievements ?? [])),
     claimedAchievements: Array.from(new Set(raw.claimedAchievements ?? [])),
     claimedTrophies: Array.from(new Set(raw.claimedTrophies ?? [])),

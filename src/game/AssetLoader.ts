@@ -1,4 +1,9 @@
-import { SPRITE_SHEETS, STATIC_ASSETS } from '../data/spriteAtlas';
+import {
+  LOKI_RUN_ACCESSORY_SHEETS,
+  SPRITE_SHEETS,
+  STATIC_ASSETS,
+  VALENTINA_RUN_ACCESSORY_SPRITES,
+} from '../data/spriteAtlas';
 
 /** Helper para resolver rutas de assets de forma portable (GitHub Pages, Vercel, Netlify). */
 export function resolveAssetUrl(relativePath: string): string {
@@ -12,34 +17,41 @@ export type SpriteSheetKey = keyof typeof SPRITE_SHEETS;
 export type StaticAssetKey = keyof typeof STATIC_ASSETS;
 export type AssetKey = SpriteSheetKey | StaticAssetKey;
 
-export interface AssetManifestEntry {
-  key: AssetKey;
+interface LoadEntry {
+  cacheKey: string;
   path: string;
 }
 
-export function getAllAssetEntries(): AssetManifestEntry[] {
-  const entries: AssetManifestEntry[] = [];
+function getAllLoadEntries(): LoadEntry[] {
+  const entries: LoadEntry[] = [];
   for (const [key, cfg] of Object.entries(SPRITE_SHEETS)) {
-    entries.push({ key: key as SpriteSheetKey, path: cfg.path });
+    entries.push({ cacheKey: key, path: cfg.path });
   }
   for (const [key, path] of Object.entries(STATIC_ASSETS)) {
-    entries.push({ key: key as StaticAssetKey, path });
+    entries.push({ cacheKey: key, path });
+  }
+  for (const [accId, cfg] of Object.entries(LOKI_RUN_ACCESSORY_SHEETS)) {
+    entries.push({ cacheKey: `loki_run:${accId}`, path: cfg.path });
+  }
+  for (const [skinId, accMap] of Object.entries(VALENTINA_RUN_ACCESSORY_SPRITES)) {
+    for (const [accId, path] of Object.entries(accMap)) {
+      entries.push({ cacheKey: `val_run:${skinId}:${accId}`, path });
+    }
   }
   return entries;
 }
 
 export class AssetLoader {
-  private readonly images = new Map<AssetKey, HTMLImageElement>();
+  private readonly images = new Map<string, HTMLImageElement>();
   private loadedAll = false;
 
   async loadAll(onProgress?: (loaded: number, total: number) => void): Promise<void> {
+    const entries = getAllLoadEntries();
     if (this.loadedAll) {
-      const total = getAllAssetEntries().length;
-      onProgress?.(total, total);
+      onProgress?.(entries.length, entries.length);
       return;
     }
 
-    const entries = getAllAssetEntries();
     let loaded = 0;
     const total = entries.length;
 
@@ -50,7 +62,7 @@ export class AssetLoader {
             const img = new Image();
             img.decoding = 'async';
             img.onload = () => {
-              this.images.set(entry.key, img);
+              this.images.set(entry.cacheKey, img);
               loaded += 1;
               onProgress?.(loaded, total);
               resolve();
@@ -66,6 +78,16 @@ export class AssetLoader {
 
   get(key: AssetKey): HTMLImageElement | undefined {
     return this.images.get(key);
+  }
+
+  /** Devuelve la hoja de animación completa (4 frames, 512x128) de Loki corriendo con ese accesorio. */
+  getLokiRunAccessory(accessoryId: string): HTMLImageElement | undefined {
+    return this.images.get(`loki_run:${accessoryId}`);
+  }
+
+  /** Devuelve el sprite individual (1 pose corriendo, 128x128) de Valentina para ese outfit + accesorio si existe. */
+  getValentinaRunAccessory(skinId: string, accessoryId: string): HTMLImageElement | undefined {
+    return this.images.get(`val_run:${skinId}:${accessoryId}`);
   }
 }
 

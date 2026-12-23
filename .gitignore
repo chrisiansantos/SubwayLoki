@@ -17,6 +17,6 @@ pnpm-debug.log*
 Thumbs.db
 
 # Fotos personales de referencia (privacidad: nunca publicar en repo publico)
-Escenario/
-Loki/
-Valentina/
+/Escenario/
+/Loki/
+/Valentina/
