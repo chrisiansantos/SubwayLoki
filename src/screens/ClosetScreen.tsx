@@ -71,14 +71,14 @@ export function ClosetScreen({
             slots={currentSlots}
             mode={previewMode}
           />
-          <div className="absolute left-2 top-2 border-2 border-[#24192e] bg-[#24192e]/90 px-2 py-0.5 text-[9px] font-bold text-[#ffca3a]">
-            EN VIVO
+          <div className="absolute left-2 top-2 border-2 border-[#24192e] bg-[#24192e]/90 px-2 py-0.5 text-[9px] font-bold text-[#fda4af] shadow-[inset_0_1px_0_#cbd5e1]">
+            ✦ EN VIVO
           </div>
           <div className="absolute right-2 top-2">
             <PixelButton
               label={previewMode === 'front' ? 'VER CORRIENDO' : 'VER DE FRENTE'}
               variant="cyan"
-              className="px-2 py-1 text-[9px]"
+              className="min-h-[36px] px-2.5 py-1.5 text-[9px]"
               onClick={() => setPreviewMode((m) => (m === 'front' ? 'run' : 'front'))}
             />
           </div>
@@ -90,10 +90,11 @@ export function ClosetScreen({
         {/* Outfits de Valentina */}
         {owner === 'valentina' && (
           <div>
-            <h2 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[#ffca3a]">
-              OUTFITS DE VALENTINA (3)
+            <h2 className="mb-2 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#e2e8f0]">
+              <span className="text-[#f472b6]">✦</span>
+              <span>OUTFITS DE VALENTINA ({SKINS.length})</span>
             </h2>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 gap-2">
               {SKINS.map((skin) => {
                 const skinPrice = getScaledPrice(skin.unlockCostCoins);
                 const unlocked = save.unlockedSkins.includes(skin.id);
@@ -104,8 +105,8 @@ export function ClosetScreen({
                 return (
                   <div
                     key={skin.id}
-                    className={`flex flex-col items-center border-[3px] border-[#24192e] p-2 text-center ${
-                      equipped ? 'bg-[#ffca3a] text-[#24192e]' : 'bg-[#fff6e0] text-[#24192e]'
+                    className={`flex flex-col items-center p-2 text-center ${
+                      equipped ? 'pixel-card-rose' : 'pixel-card-silver'
                     }`}
                   >
                     <SpriteCell sheet={skin.turnaroundKey} col={0} row={0} size={54} />
@@ -114,19 +115,19 @@ export function ClosetScreen({
                     </p>
                     <div className="mt-1.5 w-full">
                       {equipped ? (
-                        <div className="flex items-center justify-center gap-1 border-2 border-[#24192e] bg-[#58b847] py-1 text-[9px] font-bold text-[#fff6e0]">
-                          <CheckPixelIcon size={11} fillColor="#fff6e0" />
+                        <div className="flex min-h-[36px] items-center justify-center gap-1 border-2 border-[#24192e] bg-[#58b847] py-1 text-[9px] font-bold text-[#24192e]">
+                          <CheckPixelIcon size={11} fillColor="#24192e" />
                           <span>USANDO</span>
                         </div>
                       ) : unlocked ? (
                         <PixelButton
                           label="EQUIPAR"
                           variant="cyan"
-                          className="w-full py-1 text-[9px]"
+                          className="min-h-[36px] w-full py-1.5 text-[9px]"
                           onClick={() => onSelectSkin(skin)}
                         />
                       ) : needsTrophies ? (
-                        <div className="flex flex-col items-center border-2 border-[#24192e] bg-[#2a2042] py-0.5 text-[8px] leading-tight text-[#ffca3a]">
+                        <div className="flex min-h-[36px] flex-col items-center justify-center border-2 border-[#24192e] bg-[#2a2042] py-0.5 text-[8px] leading-tight text-[#ffca3a]">
                           <span className="flex items-center gap-0.5">
                             <TrophyPixelIcon size={10} />
                             <span>{skin.requiredTrophies}</span>
@@ -137,7 +138,7 @@ export function ClosetScreen({
                         <PixelButton
                           variant={canAfford ? 'orange' : 'dark'}
                           disabled={!canAfford}
-                          className="w-full py-1 text-[9px]"
+                          className="min-h-[36px] w-full py-1.5 text-[9px]"
                           onClick={() => onBuySkin(skin)}
                         >
                           <SpriteCell
@@ -159,8 +160,11 @@ export function ClosetScreen({
 
         {/* Accesorios 4x3 reales */}
         <div>
-          <h2 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[#19c3fb]">
-            ACCESORIOS DE {owner === 'valentina' ? 'VALENTINA' : 'LOKI'} ({ownerAccessories.length})
+          <h2 className="mb-2 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#fda4af]">
+            <span className="text-[#cbd5e1]">✦</span>
+            <span>
+              ACCESORIOS DE {owner === 'valentina' ? 'VALENTINA' : 'LOKI'} ({ownerAccessories.length})
+            </span>
           </h2>
           <div className="grid grid-cols-3 gap-2">
             {ownerAccessories.map((acc) => {
@@ -173,11 +177,11 @@ export function ClosetScreen({
               return (
                 <div
                   key={acc.id}
-                  className={`relative flex flex-col items-center border-[3px] border-[#24192e] p-2 text-center ${
-                    equipped ? 'bg-[#ffca3a] text-[#24192e]' : 'bg-[#fff6e0] text-[#24192e]'
+                  className={`relative flex flex-col items-center p-2 text-center ${
+                    equipped ? 'pixel-card-rose' : 'pixel-card-silver'
                   }`}
                 >
-                  <span className="mb-1 border border-[#24192e]/30 bg-[#f2dfb8] px-1.5 text-[8px] uppercase text-[#5c476b]">
+                  <span className="mb-1 border border-[#94a3b8] bg-[#e2e8f0]/80 px-1.5 text-[8px] uppercase text-[#24192e]">
                     {acc.categoryLabel}
                   </span>
                   <SpriteCell
@@ -195,11 +199,11 @@ export function ClosetScreen({
                       <PixelButton
                         label={equipped ? 'QUITAR' : 'USAR'}
                         variant={equipped ? 'green' : 'cyan'}
-                        className="w-full py-1 text-[9px]"
+                        className="min-h-[36px] w-full py-1.5 text-[9px]"
                         onClick={() => onToggleAccessory(acc)}
                       />
                     ) : isTrophyExclusive ? (
-                      <div className="flex items-center justify-center gap-1 border-2 border-[#24192e] bg-[#2a2042] py-1 text-[9px] text-[#ffca3a]">
+                      <div className="flex min-h-[36px] items-center justify-center gap-1 border-2 border-[#24192e] bg-[#2a2042] py-1 text-[9px] text-[#ffca3a]">
                         <LockPixelIcon size={11} />
                         <span>{acc.requiredTrophies}</span>
                       </div>
@@ -207,7 +211,7 @@ export function ClosetScreen({
                       <PixelButton
                         variant={canAfford ? 'orange' : 'dark'}
                         disabled={!canAfford}
-                        className="w-full py-1 text-[9px]"
+                        className="min-h-[36px] w-full py-1.5 text-[9px]"
                         onClick={() => onBuyAccessory(acc)}
                       >
                         <SpriteCell

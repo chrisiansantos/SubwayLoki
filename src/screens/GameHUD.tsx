@@ -84,6 +84,52 @@ export function GameHUD({
               </div>
             </div>
           )}
+
+          {hud.wingsRatio > 0 && (
+            <div className="pixel-pill flex items-center gap-1.5 px-2 py-1">
+              <SpriteCell
+                sheet={OBSTACLE_CELLS.wings.sheet}
+                col={OBSTACLE_CELLS.wings.col}
+                row={OBSTACLE_CELLS.wings.row}
+                size={20}
+              />
+              <div className="h-2.5 w-14 border-2 border-[#24192e] bg-[#1b1630]">
+                <div
+                  className="pixel-bar-fill h-full bg-[#40e0d0]"
+                  style={{ width: `${Math.round(hud.wingsRatio * 100)}%` }}
+                />
+              </div>
+            </div>
+          )}
+
+          {hud.starRatio > 0 && (
+            <div className="pixel-pill flex items-center gap-1.5 px-2 py-1">
+              <SpriteCell
+                sheet={OBSTACLE_CELLS.star.sheet}
+                col={OBSTACLE_CELLS.star.col}
+                row={OBSTACLE_CELLS.star.row}
+                size={20}
+              />
+              <div className="h-2.5 w-14 border-2 border-[#24192e] bg-[#1b1630]">
+                <div
+                  className="pixel-bar-fill h-full bg-[#ffca3a]"
+                  style={{ width: `${Math.round(hud.starRatio * 100)}%` }}
+                />
+              </div>
+            </div>
+          )}
+
+          {hud.shieldActive && (
+            <div className="pixel-pill flex items-center gap-1.5 px-2 py-1">
+              <SpriteCell
+                sheet={OBSTACLE_CELLS.shield.sheet}
+                col={OBSTACLE_CELLS.shield.col}
+                row={OBSTACLE_CELLS.shield.row}
+                size={20}
+              />
+              <span className="text-[9px] font-bold text-[#19c3fb]">ESCUDO</span>
+            </div>
+          )}
         </div>
 
         {/* Derecha: Multiplicador + Puntaje + Huellitas */}

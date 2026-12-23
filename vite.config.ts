@@ -20,33 +20,41 @@ export default defineConfig(({ mode }) => {
         // Evita entradas duplicadas en Workbox (globPatterns ya precachea todos los assets/icons con MD5)
         includeManifestIcons: false,
         manifest: {
-          id: '.',
+          id: './',
           name: 'SubwayLoki',
           short_name: 'SubwayLoki',
           description:
-            'Endless runner 16-bit mobile-first por las calles de Bucaramanga con Valentina y Loki.',
+            'Endless runner 16-bit mobile-first con Valentina y Loki.',
           theme_color: '#1b1630',
           background_color: '#1b1630',
           display: 'standalone',
+          display_override: ['standalone', 'minimal-ui'],
           orientation: 'portrait',
-          start_url: '.',
-          scope: '.',
+          start_url: './',
+          scope: './',
           lang: 'es-CO',
+          categories: ['games', 'entertainment'],
           icons: [
             {
-              src: 'assets/icons/icon-192.png',
+              src: './assets/icons/icon-192.png',
               sizes: '192x192',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: 'assets/icons/icon-512.png',
+              src: './assets/icons/icon-512.png',
               sizes: '512x512',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: 'assets/icons/icon-512-maskable.png',
+              src: './assets/icons/icon-192-maskable.png',
+              sizes: '192x192',
+              type: 'image/png',
+              purpose: 'maskable',
+            },
+            {
+              src: './assets/icons/icon-512-maskable.png',
               sizes: '512x512',
               type: 'image/png',
               purpose: 'maskable',
@@ -54,8 +62,9 @@ export default defineConfig(({ mode }) => {
           ],
         },
         workbox: {
-          globPatterns: ['**/*.{js,css,html,png,webp,svg,woff2,json}'],
+          globPatterns: ['**/*.{js,css,html,png,webp,svg,woff2,json,webmanifest}'],
           globIgnores: ['**/.gitkeep'],
+          navigateFallback: 'index.html',
           // Solo los chunks con hash de Vite van sin revision; los sprites/iconos obtienen revision MD5 para autoUpdate real
           dontCacheBustURLsMatching: /^assets\/[^/]+-[A-Za-z0-9_-]{8}\.(js|css)$/,
           cleanupOutdatedCaches: true,

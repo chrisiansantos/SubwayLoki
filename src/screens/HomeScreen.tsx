@@ -76,7 +76,7 @@ export function HomeScreen({
 
           {/* Récord */}
           <div className="pixel-pill flex h-11 flex-col items-center justify-center px-3 leading-tight">
-            <span className="text-[8px] uppercase tracking-wider text-[#19c3fb]">RÉCORD</span>
+            <span className="text-[8px] uppercase tracking-wider text-[#e2e8f0]">✦ RÉCORD</span>
             <span className="text-[12px] font-bold text-[#fff6e0]">{save.highScore.toLocaleString()}</span>
           </div>
 
@@ -113,9 +113,9 @@ export function HomeScreen({
           <button
             type="button"
             onClick={() => setShowMissions((v) => !v)}
-            className="pixel-pill flex items-center gap-2 px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-[#fff6e0]"
+            className="pixel-pill flex min-h-[38px] items-center gap-2 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wide text-[#e2e8f0]"
           >
-            <span className="bg-[#ff8c24] px-1.5 py-0.5 text-[#24192e]">x{save.permanentMultiplier}</span>
+            <span className="bg-[#f472b6] px-1.5 py-0.5 text-[#24192e]">x{save.permanentMultiplier}</span>
             <span>
               MISIONES ({completedMissions}/3) {showMissions ? '▼' : '▲'}
             </span>

@@ -1,5 +1,76 @@
-import { ACCESSORIES, type AccessoryDefinition, type AccessoryOwner } from '../data/accessories';
-import { getSkinById } from '../data/skins';
+import {
+  ACCESSORIES,
+  type AccessoryDefinition,
+  type AccessoryOwner,
+  type AccessorySlot,
+  type LokiBackOverlay,
+} from '../data/accessories';
+
+/**
+ * Selecciona el accesorio principal para usar las hojas oficiales dibujadas por el artista
+ * (wearingFront / wearingBack) sin deformar ni superponer recortes innecesarios.
+ */
+export function pickPrimaryWearingAccessory(
+  owner: AccessoryOwner,
+  slots: EquippedSlots,
+  view: 'front' | 'back',
+): AccessoryDefinition | null {
+  const priority: AccessorySlot[] =
+    owner === 'loki'
+      ? view === 'back'
+        ? ['extra', 'neck', 'head']
+        : ['extra', 'neck', 'head', 'eyes']
+      : view === 'back'
+        ? ['head', 'extra', 'eyes', 'neck']
+        : ['head', 'eyes', 'extra', 'neck'];
+
+  for (const slot of priority) {
+    const id = slots[slot];
+    if (!id) continue;
+    // En vista trasera de Loki: si SOLO lleva la pañoleta roja default (sin otros accesorios),
+    // dejamos que use su spritesheet animado 1x4 loki_run_jump que ya la trae pintada!
+    if (
+      owner === 'loki' &&
+      view === 'back' &&
+      id === 'loki_bandana_red' &&
+      !slots.head &&
+      !slots.extra
+    ) {
+      continue;
+    }
+    const acc = ACCESSORIES.find((a) => a.id === id && a.owner === owner);
+    if (acc) return acc;
+  }
+  return null;
+}
+
+/**
+ * Calcula la simulación de ciclo de carrera fluida (bobbing, balanceo lateral alternado
+ * y squash & stretch por pisada) para los sprites oficiales con accesorios en vista de espalda.
+ */
+export function computeSimulatedRunMotion(
+  stridePhase: number,
+  isAirborne: boolean,
+  isRolling: boolean,
+): { bounceY: number; swayTilt: number; stepScaleX: number; stepScaleY: number; shadowPulse: number } {
+  if (isRolling && !isAirborne) {
+    return { bounceY: 0, swayTilt: 0, stepScaleX: 1, stepScaleY: 1, shadowPulse: 1.08 };
+  }
+  if (isAirborne) {
+    return { bounceY: 0, swayTilt: 0, stepScaleX: 0.91, stepScaleY: 1.11, shadowPulse: 1 };
+  }
+  const wave = Math.sin(stridePhase);
+  const absWave = Math.abs(wave);
+  const impact = Math.cos(stridePhase * 2); // +1 en pisada, -1 en impulso
+  return {
+    bounceY: absWave * 4.5,
+    swayTilt: wave * 0.056,
+    stepScaleX: 1 + impact * 0.042,
+    stepScaleY: 1 - impact * 0.042,
+    shadowPulse: 1 - absWave * 0.1,
+  };
+}
+import { getSkinById, type SkinDefinition } from '../data/skins';
 import { OBSTACLE_CELLS, ROAD_LANE_CENTERS, SPRITE_SHEETS } from '../data/spriteAtlas';
 import type { EquippedSlots } from '../services/storage';
 import type { AssetLoader } from './AssetLoader';
@@ -15,8 +86,84 @@ export const GAME_WIDTH = 360;
 export const MAGNET_RADIUS = 250;
 
 /**
- * Dibuja los accesorios equipados de Valentina o Loki alineados sobre un sprite.
- * Compartido entre el motor de juego en vivo (espalda) y el Armario interactivo (frente/espalda).
+ * Dibuja un overlay pixel-art 16-bit coherente en la espalda de Loki corriendo
+ * (banda de collar/pañoleta exacta sobre el cuello o hoodie rojo sobre el lomo)
+ * evitando pegar sprites frontales planos que deforman la vista trasera.
+ */
+function drawLokiBackOverlay(
+  ctx: CanvasRenderingContext2D,
+  overlay: LokiBackOverlay,
+  centerX: number,
+  topY: number,
+  spriteW: number,
+  spriteH: number,
+  bobOffsetY: number,
+): void {
+  const unit = Math.max(2, Math.round(spriteW / 38));
+  const cx = Math.round(centerX);
+
+  if (overlay.kind === 'collar_band') {
+    // Banda fina y ceñida exactamente en el cuello trasero de Loki (sin tapar cabeza ni lomo)
+    const ny = Math.round(topY + spriteH * 0.415 + bobOffsetY);
+    const bandW = unit * 9;
+    const bandH = unit * 2;
+    const x0 = Math.round(cx - bandW / 2);
+
+    ctx.fillStyle = '#24192e';
+    ctx.fillRect(x0, ny - unit, bandW, bandH + unit * 2);
+    ctx.fillRect(x0 - unit, ny, bandW + unit * 2, bandH);
+
+    ctx.fillStyle = overlay.primaryColor;
+    ctx.fillRect(x0, ny, bandW, bandH);
+    ctx.fillStyle = overlay.accentColor;
+    ctx.fillRect(x0, ny + bandH - unit, bandW, unit);
+
+    if (overlay.dotColor) {
+      ctx.fillStyle = overlay.dotColor;
+      ctx.fillRect(x0 + unit * 2, ny, unit, unit);
+      ctx.fillRect(cx - Math.floor(unit / 2), ny + unit, unit, unit);
+      ctx.fillRect(x0 + bandW - unit * 3, ny, unit, unit);
+    }
+    return;
+  }
+
+  // Hoodie Rojo estilizado y entallado al lomo de Loki (esquinas biseladas 16-bit + capucha doblada + espacio para cola/patitas)
+  const hy = Math.round(topY + spriteH * 0.405 + bobOffsetY);
+  const wHood = unit * 8;
+  const wBody = unit * 10;
+  const hHood = unit * 3;
+  const hBody = unit * 6;
+  const xHood = Math.round(cx - wHood / 2);
+  const xBody = Math.round(cx - wBody / 2);
+
+  // Silueta contorno #24192e con esquinas redondeadas pixel-art
+  ctx.fillStyle = '#24192e';
+  ctx.fillRect(xHood, hy - unit, wHood, hHood + unit);
+  ctx.fillRect(xHood - unit, hy, wHood + unit * 2, hHood);
+  ctx.fillRect(xBody, hy + hHood - unit, wBody, hBody + unit * 2);
+  ctx.fillRect(xBody - unit, hy + hHood, wBody + unit * 2, hBody);
+
+  // Cuerpo del hoodie sobre el lomo
+  ctx.fillStyle = overlay.primaryColor;
+  ctx.fillRect(xBody, hy + hHood, wBody, hBody);
+  // Brillo sutil superior + dobladillo inferior oscuro
+  ctx.fillStyle = overlay.dotColor ?? overlay.primaryColor;
+  ctx.fillRect(xBody + unit, hy + hHood, wBody - unit * 2, unit);
+  ctx.fillStyle = overlay.accentColor;
+  ctx.fillRect(xBody, hy + hHood + hBody - unit, wBody, unit);
+  ctx.fillRect(xBody, hy + hHood, unit, hBody);
+  ctx.fillRect(xBody + wBody - unit, hy + hHood, unit, hBody);
+
+  // Capucha plegada detrás del cuello
+  ctx.fillStyle = overlay.dotColor ?? overlay.primaryColor;
+  ctx.fillRect(xHood, hy, wHood, hHood);
+  ctx.fillStyle = overlay.accentColor;
+  ctx.fillRect(xHood + unit, hy + hHood - unit, wHood - unit * 2, unit);
+}
+
+/**
+ * Dibuja los accesorios equipados de Valentina o Loki alineados 1:1 pixel-perfect sobre el sprite.
+ * Respeta escala uniforme de los sprites de bajos bits y ajustes finos por outfit y estado de animación.
  */
 export function drawEquippedAccessories(
   ctx: CanvasRenderingContext2D,
@@ -29,6 +176,11 @@ export function drawEquippedAccessories(
   spriteW: number,
   spriteH: number,
   bobOffsetY = 0,
+  options?: {
+    skin?: SkinDefinition;
+    skipSlot?: keyof EquippedSlots;
+    usingWearingSheet?: boolean;
+  },
 ): void {
   const sheetKey = owner === 'loki' ? 'lokiAccessories' : 'valentinaAccessories';
   const sheetImg = assets.get(sheetKey);
@@ -37,19 +189,48 @@ export function drawEquippedAccessories(
 
   const order: Array<keyof EquippedSlots> = ['extra', 'neck', 'eyes', 'head'];
   for (const slot of order) {
+    if (options?.skipSlot === slot) continue;
     const accId = slots[slot];
     if (!accId) continue;
-    // Loki ya tiene pañoleta roja pintada en su sprite base; en vista de espalda solo dibujamos si equipa otra
-    if (owner === 'loki' && accId === 'loki_bandana_red' && view === 'back') continue;
+
+    // Loki ya trae la pañoleta roja en su sprite base trasero; si lleva hoodie, la capucha cubre la pañoleta trasera
+    if (owner === 'loki' && view === 'back') {
+      if (accId === 'loki_bandana_red') continue;
+      if (slot === 'neck' && slots.extra === 'loki_harness_red') continue;
+    }
+    // Valentina Cumpleañera ya trae coronita dorada integrada en su sprite base (no en las hojas wearing)
+    if (
+      owner === 'valentina' &&
+      !options?.usingWearingSheet &&
+      options?.skin?.hasBuiltInCrown &&
+      accId === 'val_crown'
+    ) {
+      continue;
+    }
 
     const acc: AccessoryDefinition | undefined = ACCESSORIES.find((a) => a.id === accId);
     if (!acc) continue;
+
+    // En vista trasera corriendo de Loki, si ya usa lokiWearingBack no necesitamos overlay de caja;
+    // solo fallback de seguridad si el sprite wearingBack no estuviera cargado.
+    if (owner === 'loki' && view === 'back' && acc.lokiBackOverlay && !options?.usingWearingSheet) {
+      drawLokiBackOverlay(ctx, acc.lokiBackOverlay, centerX, topY, spriteW, spriteH, bobOffsetY);
+      continue;
+    }
+
     const anchor = view === 'front' ? acc.frontAnchor : acc.backAnchor;
     if (view === 'back' && anchor.hideOnBack) continue;
+    // Si Loki ya usa su sprite oficial trasero con accesorio (ej. Hoodie Rojo), nunca pegar sprites frontales de cuello/cuerpo encima
+    if (owner === 'loki' && view === 'back' && options?.usingWearingSheet && acc.lokiBackOverlay) continue;
 
-    const drawSize = spriteW * anchor.scale;
+    const headDyAdjust =
+      owner === 'valentina' && (slot === 'head' || acc.id === 'val_earrings_butterfly')
+        ? (options?.skin?.headOffsetDy ?? 0)
+        : 0;
+
+    const drawSize = Math.round(spriteW * anchor.scale);
     const x = Math.round(centerX + anchor.dx * spriteW - drawSize / 2);
-    const y = Math.round(topY + anchor.dy * spriteH - drawSize / 2 + bobOffsetY);
+    const y = Math.round(topY + (anchor.dy + headDyAdjust) * spriteH - drawSize / 2 + bobOffsetY);
 
     ctx.drawImage(
       sheetImg,
@@ -59,8 +240,8 @@ export function drawEquippedAccessories(
       cellSize,
       x,
       y,
-      Math.round(drawSize),
-      Math.round(drawSize),
+      drawSize,
+      drawSize,
     );
   }
 }
@@ -77,7 +258,6 @@ export class Renderer {
     const h = state.viewHeight;
 
     ctx.save();
-    // Screen shake por impacto / tropiezo
     if (state.shakeTimer > 0) {
       const mag = state.shakeIntensity * (state.shakeTimer / 0.25);
       const sx = Math.round((Math.random() * 2 - 1) * mag);
@@ -85,38 +265,36 @@ export class Renderer {
       ctx.translate(sx, sy);
     }
 
-    // 1. Escenario Bucaramanga en loop vertical sin costuras (1:1 cuadrado!)
+    // 1. Escenario en loop vertical sin costuras (1:1 cuadrado)
     const tileH = this.drawScrollingRoad(ctx, assets, state.roadOffset, w, h);
 
-    // 2. Transicion sutil de atmosfera (Tarde -> Atardecer dorado -> Noche calida con farolas sincronizadas)
+    // 2. Transición sutil de atmósfera (Tarde -> Atardecer -> Noche con farolas)
     this.drawAtmosphereTint(ctx, state.distance, state.roadOffset, tileH, w, h);
 
-    // 3. Efecto de lineas de velocidad en los bordes al correr rapido
-    if (state.speedRatio > 0.35) {
-      this.drawSpeedLines(ctx, state.time, state.speedRatio, w, h);
+    // 3. Líneas de velocidad en bordes al correr rápido o con Tenis Alados
+    if (state.speedRatio > 0.35 || state.wingsTimer > 0) {
+      this.drawSpeedLines(ctx, state.time, Math.max(state.speedRatio, state.wingsTimer > 0 ? 0.65 : 0), w, h);
     }
 
-    // 4. Rayos de iman hacia monedas atraidas (radio sincronizado con GameEngine)
+    // 4. Rayos de imán hacia monedas atraídas
     if (state.magnetTimer > 0) {
       this.drawMagnetBeams(ctx, state);
     }
 
-    // 5. Charcos planos en el asfalto (siempre debajo de todo)
+    // 5. Charcos planos en el asfalto
     const puddles = state.obstacles.filter((o) => o.kind === 'puddle');
     for (const p of puddles) {
       this.drawObstacle(ctx, assets, p, state.time);
     }
 
-    // 6. Separar coleccionables de suelo (z <= 10) vs aereos (z > 10) y obstaculos de pie
-    //    para que las monedas de arco NUNCA queden tapadas por vallas o conos, y Valentina
-    //    siempre vuele POR ENCIMA de obstaculos que esta saltando!
+    // 6. Ordenamiento Z (suelo vs aéreo + Valentina saltando por encima de obstáculos)
     const standing = state.obstacles.filter((o) => o.kind !== 'puddle');
     const groundItems = state.collectibles.filter((c) => c.z <= 10);
     const aerialItems = state.collectibles.filter((c) => c.z > 10);
 
     const isBehindPlayer = (y: number, isObstacle = false, ox = 0): boolean => {
       if (isObstacle && state.playerZ > 20 && Math.abs(ox - state.playerX) < 46 && y < state.playerY + 42) {
-        return true; // Valentina salta visiblemente POR ENCIMA del obstaculo
+        return true;
       }
       return y <= state.playerY + 12;
     };
@@ -139,22 +317,19 @@ export class Renderer {
     behindGround.sort((a, b) => a.y - b.y);
     frontGround.sort((a, b) => a.y - b.y);
 
-    // Dibujar capa detras de Valentina
     for (const d of behindGround) {
       if (d.kind === 'obs') this.drawObstacle(ctx, assets, d.entity, state.time);
       else this.drawCollectible(ctx, assets, d.entity, state.time, state.balloonTimer > 0);
     }
-    // Coleccionables aereos detras de Valentina (siempre encima de obstaculos!)
     for (const item of aerialItems) {
       if (item.y <= state.playerY + 12) {
         this.drawCollectible(ctx, assets, item, state.time, state.balloonTimer > 0);
       }
     }
 
-    // 7. Valentina (con sombra, squash/stretch, outfit real y accesorios equipados)
+    // 7. Valentina (outfit real, accesorios calibrados y efectos de Escudo/Alas/Estrella)
     this.drawValentina(ctx, assets, state);
 
-    // Dibujar capa por delante de Valentina
     for (const d of frontGround) {
       if (d.kind === 'obs') this.drawObstacle(ctx, assets, d.entity, state.time);
       else this.drawCollectible(ctx, assets, d.entity, state.time, state.balloonTimer > 0);
@@ -165,16 +340,16 @@ export class Renderer {
       }
     }
 
-    // 8. Loki persiguiendo abajo (salta obstaculos y se acerca dinamicamente en alerta)
+    // 8. Loki persiguiendo abajo (galope + salto expresivo V2 + accesorios coherentes)
     this.drawLoki(ctx, assets, state);
 
-    // 9. Particulas pixel art (polvo, monedas, agua, confeti, corazones)
+    // 9. Partículas pixel art
     this.drawParticles(ctx, state.particles);
 
-    // 10. Textos flotantes pixel art (+2, ¡CASI!, COMBO x4!, FEVER!)
+    // 10. Textos flotantes pixel art
     this.drawFloatingTexts(ctx, state.floatingTexts);
 
-    // 11. Viñeta roja pulsante en modo alerta (Loki muy cerca)
+    // 11. Viñeta roja pulsante en modo alerta
     if (state.alertTimer > 0 && !state.catching) {
       const pulse = 0.2 + 0.14 * Math.sin(state.time * 14);
       const grad = ctx.createRadialGradient(w / 2, h / 2, w * 0.28, w / 2, h / 2, h * 0.62);
@@ -243,7 +418,6 @@ export class Renderer {
       ctx.fillRect(0, 0, w, h);
     }
 
-    // Halos calidos sincronizados con las farolas reales del tile de carretera
     if (nightIntensity > 0.08) {
       const lampOffsetY = Math.round(tileH * 0.465);
       const offset = ((Math.floor(roadOffset) % tileH) + tileH) % tileH;
@@ -307,17 +481,19 @@ export class Renderer {
     o: ObstacleEntity,
     time: number,
   ): void {
-    const sheet = assets.get('obstacles');
-    if (!sheet) return;
     const cell = OBSTACLE_CELLS[o.kind];
-    const cellSize = SPRITE_SHEETS.obstacles.cellSize;
+    const sheet = assets.get(cell.sheet);
+    if (!sheet) return;
+    const cellSize = SPRITE_SHEETS[cell.sheet].cellSize;
 
-    // Proporciones ajustadas limpiamente al ancho de carril (~52px)
     const sizes: Record<ObstacleEntity['kind'], number> = {
       cone: 40,
       bench: 54,
       puddle: 46,
       barrier: 52,
+      trashcan: 48,
+      planter: 48,
+      bollard: 42,
     };
     const size = sizes[o.kind];
     const cx = Math.round(o.x);
@@ -334,7 +510,6 @@ export class Renderer {
       ctx.fillRect(cx - 8, cy - 8, 7, 2);
     }
 
-    // Marca limpia pintada en el asfalto delante de la valla (flechita 16-bit saltable/deslizable)
     if (o.kind === 'barrier' && cy > 45 && cy < 310) {
       const pulse = 0.45 + 0.35 * Math.sin(time * 10);
       ctx.fillStyle = `rgba(255, 202, 58, ${pulse.toFixed(2)})`;
@@ -366,10 +541,10 @@ export class Renderer {
     time: number,
     isDoubleCoins: boolean,
   ): void {
-    const sheet = assets.get('obstacles');
-    if (!sheet) return;
     const cell = OBSTACLE_CELLS[item.kind];
-    const cellSize = SPRITE_SHEETS.obstacles.cellSize;
+    const sheet = assets.get(cell.sheet);
+    if (!sheet) return;
+    const cellSize = SPRITE_SHEETS[cell.sheet].cellSize;
 
     const bob = Math.round(Math.sin(time * 6.5 + item.phase) * 3.5);
     const isPower = item.kind !== 'coin';
@@ -377,7 +552,6 @@ export class Renderer {
     const cx = Math.round(item.x);
     const cy = Math.round(item.y - item.z + bob);
 
-    // Sombra debajo (se encoge si la moneda esta en arco aereo)
     const shadowScale = Math.max(0.45, 1 - item.z / 140);
     ctx.fillStyle = 'rgba(27, 22, 48, 0.26)';
     ctx.beginPath();
@@ -388,11 +562,13 @@ export class Renderer {
       const auraColor =
         item.kind === 'bone'
           ? 'rgba(255, 246, 224, 0.36)'
-          : item.kind === 'magnet'
+          : item.kind === 'magnet' || item.kind === 'shield'
             ? 'rgba(25, 195, 251, 0.38)'
-            : item.kind === 'balloon'
+            : item.kind === 'balloon' || item.kind === 'cupcake'
               ? 'rgba(255, 105, 150, 0.38)'
-              : 'rgba(255, 202, 58, 0.28)';
+              : item.kind === 'wings'
+                ? 'rgba(64, 224, 208, 0.38)'
+                : 'rgba(255, 202, 58, 0.35)';
       const r = size * 0.48 + Math.sin(time * 8 + item.phase) * 2;
       ctx.fillStyle = auraColor;
       ctx.beginPath();
@@ -415,28 +591,43 @@ export class Renderer {
 
   private drawValentina(ctx: CanvasRenderingContext2D, assets: AssetLoader, state: GameStateSnapshot): void {
     const skin = getSkinById(state.equippedSkinId);
-    const sheet = assets.get(skin.runJumpKey) ?? assets.get('valentinaRunJump');
-    if (!sheet) return;
-    const cellSize = SPRITE_SHEETS.valentinaRunJump.cellSize;
+    const primaryWearing = pickPrimaryWearingAccessory('valentina', state.equippedValentinaSlots, 'back');
+    const wearingSheet = primaryWearing ? assets.get(skin.wearingBackKey) : undefined;
+    const runSheet = assets.get(skin.runJumpKey) ?? assets.get('valentinaRunJump');
+    const useWearing = Boolean(primaryWearing && wearingSheet);
+    if (!useWearing && !runSheet) return;
 
     if (state.invulnTimer > 0 && Math.floor(state.time * 20) % 2 === 0) {
       ctx.globalAlpha = 0.55;
     }
 
     const baseSize = 72;
+    const isAirborne = state.playerZ > 4;
+    const isRolling = state.rollTimer > 0 && !isAirborne;
+    const stridePhase = state.animCycle * 11.2;
+    const sim = useWearing
+      ? computeSimulatedRunMotion(stridePhase, isAirborne, isRolling)
+      : { bounceY: 0, swayTilt: 0, stepScaleX: 1, stepScaleY: 1, shadowPulse: 1 };
+
     const groundX = Math.round(state.playerX);
     const groundY = Math.round(state.playerY);
 
-    const jumpFactor = Math.max(0.35, 1 - state.playerZ / 135);
+    const jumpFactor = Math.max(0.35, 1 - state.playerZ / 155) * sim.shadowPulse;
     ctx.fillStyle = 'rgba(27, 22, 48, 0.42)';
     ctx.beginPath();
     ctx.ellipse(groundX, groundY + 4, 19 * jumpFactor, 5.5 * jumpFactor, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Aura de poder activa alrededor de Valentina
-    if (state.magnetTimer > 0 || state.balloonTimer > 0) {
+    // Auras de poder activas (Imán, Globos, Estrella, Alas)
+    if (state.magnetTimer > 0 || state.balloonTimer > 0 || state.starTimer > 0 || state.wingsTimer > 0) {
       const auraCol =
-        state.magnetTimer > 0 ? 'rgba(25, 195, 251, 0.32)' : 'rgba(255, 202, 58, 0.3)';
+        state.starTimer > 0
+          ? 'rgba(255, 202, 58, 0.4)'
+          : state.wingsTimer > 0
+            ? 'rgba(64, 224, 208, 0.38)'
+            : state.magnetTimer > 0
+              ? 'rgba(25, 195, 251, 0.32)'
+              : 'rgba(244, 114, 182, 0.34)';
       ctx.strokeStyle = auraCol;
       ctx.lineWidth = 3;
       ctx.beginPath();
@@ -444,14 +635,10 @@ export class Renderer {
       ctx.stroke();
     }
 
-    const runOrder = [0, 1, 2, 1];
-    const isAirborne = state.playerZ > 4;
-    const frame = isAirborne ? 3 : runOrder[Math.floor(state.animCycle * 10) % 4];
-
-    let scaleX = state.squashX;
-    let scaleY = state.squashY;
+    let scaleX = state.squashX * sim.stepScaleX;
+    let scaleY = state.squashY * sim.stepScaleY;
     let rollDrop = 0;
-    if (state.rollTimer > 0 && !isAirborne) {
+    if (isRolling) {
       scaleX = 1.18;
       scaleY = 0.68;
       rollDrop = 9;
@@ -459,50 +646,110 @@ export class Renderer {
 
     const drawW = Math.round(baseSize * scaleX);
     const drawH = Math.round(baseSize * scaleY);
-    const spriteTopY = Math.round(groundY - state.playerZ - drawH + 8 + rollDrop);
+    const spriteTopY = Math.round(groundY - state.playerZ - sim.bounceY - drawH + 8 + rollDrop);
 
-    // Lineas de velocidad alrededor al rodar/deslizar
-    if (state.rollTimer > 0 && !isAirborne) {
+    if (isRolling) {
       ctx.fillStyle = 'rgba(255, 246, 224, 0.55)';
       ctx.fillRect(groundX - 24, groundY - 18, 2, 14);
       ctx.fillRect(groundX + 22, groundY - 14, 2, 14);
     }
 
     ctx.save();
-    ctx.translate(groundX, groundY - state.playerZ + rollDrop);
-    ctx.rotate(state.tiltAngle);
+    ctx.translate(groundX, groundY - state.playerZ - sim.bounceY + rollDrop);
+    ctx.rotate(state.tiltAngle + sim.swayTilt);
 
-    ctx.drawImage(
-      sheet,
-      frame * cellSize,
-      0,
-      cellSize,
-      cellSize,
-      Math.round(-drawW / 2),
-      Math.round(-drawH + 8),
-      drawW,
-      drawH,
-    );
+    if (useWearing && primaryWearing && wearingSheet) {
+      // Escala 1.14 exacta medida por pixel para igualar cuerpo de 59px -> 67px sin salto de tamaño
+      const cSize = SPRITE_SHEETS[skin.wearingBackKey].cellSize;
+      const wearW = Math.round(drawW * 1.14);
+      const wearH = Math.round(drawH * 1.14);
+      ctx.drawImage(
+        wearingSheet,
+        primaryWearing.gridCol * cSize,
+        primaryWearing.gridRow * cSize,
+        cSize,
+        cSize,
+        Math.round(-wearW / 2),
+        Math.round(-wearH + 7),
+        wearW,
+        wearH,
+      );
 
-    // Accesorios equipados de Valentina EN VIVO sincronizados con el offset del frame de salto
-    const strideBob = isAirborne ? -Math.round(drawH * 0.09) : frame === 1 ? 1 : -1;
-    drawEquippedAccessories(
-      ctx,
-      assets,
-      'valentina',
-      state.equippedValentinaSlots,
-      'back',
-      0,
-      Math.round(-drawH + 8),
-      drawW,
-      drawH,
-      strideBob,
-    );
+      // Superponer solo slots secundarios adicionales si equipó más de 1 accesorio
+      drawEquippedAccessories(
+        ctx,
+        assets,
+        'valentina',
+        state.equippedValentinaSlots,
+        'back',
+        0,
+        Math.round(-drawH + 8),
+        drawW,
+        drawH,
+        0,
+        { skin, skipSlot: primaryWearing.slot, usingWearingSheet: true },
+      );
+    } else if (runSheet) {
+      const cellSize = SPRITE_SHEETS[skin.runJumpKey].cellSize;
+      const runOrder = [0, 1, 2, 1];
+      const frame = isAirborne ? 3 : runOrder[Math.floor(state.animCycle * 10) % 4];
+      ctx.drawImage(
+        runSheet,
+        frame * cellSize,
+        0,
+        cellSize,
+        cellSize,
+        Math.round(-drawW / 2),
+        Math.round(-drawH + 8),
+        drawW,
+        drawH,
+      );
+
+      const strideBob = isAirborne ? -Math.round(drawH * 0.07) : frame === 1 ? 1 : -1;
+      drawEquippedAccessories(
+        ctx,
+        assets,
+        'valentina',
+        state.equippedValentinaSlots,
+        'back',
+        0,
+        Math.round(-drawH + 8),
+        drawW,
+        drawH,
+        strideBob,
+        { skin },
+      );
+    }
 
     ctx.restore();
     ctx.globalAlpha = 1;
 
-    // Globos flotando junto a Valentina cuando power-up Globo x2 esta activo
+    // Burbuja de Escudo activa envolviendo a Valentina
+    if (state.shieldActive) {
+      const obsExtra = assets.get('obstaclesExtra');
+      const pulse = 1 + Math.sin(state.time * 7) * 0.04;
+      const bSize = Math.round(78 * pulse);
+      ctx.save();
+      ctx.globalAlpha = 0.52;
+      if (obsExtra) {
+        const sCell = OBSTACLE_CELLS.shield;
+        const cSize = SPRITE_SHEETS.obstaclesExtra.cellSize;
+        ctx.drawImage(
+          obsExtra,
+          sCell.col * cSize,
+          sCell.row * cSize,
+          cSize,
+          cSize,
+          Math.round(groundX - bSize / 2),
+          Math.round(groundY - state.playerZ - 32 - bSize / 2),
+          bSize,
+          bSize,
+        );
+      }
+      ctx.restore();
+    }
+
+    // Globos flotando junto a Valentina cuando power-up Globo x2 está activo
     if (state.balloonTimer > 0) {
       const obsSheet = assets.get('obstacles');
       if (obsSheet) {
@@ -516,55 +763,107 @@ export class Renderer {
   }
 
   private drawLoki(ctx: CanvasRenderingContext2D, assets: AssetLoader, state: GameStateSnapshot): void {
-    const sheet = assets.get('lokiRunJump');
-    if (!sheet) return;
-    const cellSize = SPRITE_SHEETS.lokiRunJump.cellSize;
+    const runSheet = assets.get('lokiRunJump');
+    const actionSheet = assets.get('lokiActions');
+    const wearingBackSheet = assets.get('lokiWearingBack');
+    const primaryWearing = pickPrimaryWearingAccessory('loki', state.equippedLokiSlots, 'back');
+    if (!runSheet && !wearingBackSheet) return;
 
-    const baseSize = 68;
+    const baseSize = 58;
     const gx = Math.round(state.lokiX);
     const gy = Math.round(state.lokiY);
     const lz = state.lokiZ;
+    const isAirborne = lz > 10 || state.catching;
 
-    const shadowScale = Math.max(0.45, 1 - lz / 110);
+    // Mantener hoja oficial loki_wearing_back también al atrapar (evita fallback procedural)
+    const useWearing = Boolean(primaryWearing && wearingBackSheet);
+    const speedAnim = state.alertTimer > 0 || state.catching ? 13 : 10.5;
+    const sim = useWearing
+      ? computeSimulatedRunMotion(state.animCycle * speedAnim, isAirborne, false)
+      : { bounceY: 0, swayTilt: 0, stepScaleX: 1, stepScaleY: 1, shadowPulse: 1 };
+
+    const shadowScale = Math.max(0.45, 1 - lz / 110) * sim.shadowPulse;
     ctx.fillStyle = 'rgba(27, 22, 48, 0.38)';
     ctx.beginPath();
-    ctx.ellipse(gx, gy + 4, 19 * shadowScale, 5.5 * shadowScale, 0, 0, Math.PI * 2);
+    ctx.ellipse(gx, gy + 4, 17 * shadowScale, 5 * shadowScale, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    const gallopOrder = [0, 1, 2, 3];
-    const speedAnim = state.alertTimer > 0 || state.catching ? 13 : 9.5;
-    const frame = lz > 8 || state.catching ? 3 : gallopOrder[Math.floor(state.animCycle * speedAnim) % 4];
-
     ctx.save();
-    ctx.translate(gx, gy - lz);
-    const lokiTilt = (state.playerX - state.lokiX) * 0.0025;
-    ctx.rotate(Math.max(-0.18, Math.min(0.18, lokiTilt)));
+    ctx.translate(gx, gy - lz - sim.bounceY);
+    const lokiTilt = Math.max(-0.18, Math.min(0.18, (state.playerX - state.lokiX) * 0.0025));
+    ctx.rotate(lokiTilt + sim.swayTilt);
 
-    ctx.drawImage(
-      sheet,
-      frame * cellSize,
-      0,
-      cellSize,
-      cellSize,
-      Math.round(-baseSize / 2),
-      Math.round(-baseSize + 10),
-      baseSize,
-      baseSize,
-    );
+    if (useWearing && primaryWearing && wearingBackSheet) {
+      const cSize = SPRITE_SHEETS.lokiWearingBack.cellSize;
+      // Escala 1.02 sobre baseSize=58 para proporción natural Jack Russell vs Valentina (44px vs 59px)
+      const drawW = Math.round(baseSize * 1.02 * sim.stepScaleX);
+      const drawH = Math.round(baseSize * 1.02 * sim.stepScaleY);
+      ctx.drawImage(
+        wearingBackSheet,
+        primaryWearing.gridCol * cSize,
+        primaryWearing.gridRow * cSize,
+        cSize,
+        cSize,
+        Math.round(-drawW / 2),
+        Math.round(-drawH + 9),
+        drawW,
+        drawH,
+      );
 
-    const bob = frame === 3 ? -Math.round(baseSize * 0.12) : frame === 1 ? 1 : -1;
-    drawEquippedAccessories(
-      ctx,
-      assets,
-      'loki',
-      state.equippedLokiSlots,
-      'back',
-      0,
-      Math.round(-baseSize + 10),
-      baseSize,
-      baseSize,
-      bob,
-    );
+      // Si además lleva corona/gorro junto con hoodie/collar, superponer solo el slot secundario de cabeza
+      drawEquippedAccessories(
+        ctx,
+        assets,
+        'loki',
+        state.equippedLokiSlots,
+        'back',
+        0,
+        Math.round(-drawH + 9),
+        drawW,
+        drawH,
+        Math.round(drawH * 0.02),
+        { skipSlot: primaryWearing.slot, usingWearingSheet: true },
+      );
+    } else if (runSheet) {
+      const useLeapSprite = Boolean(actionSheet && isAirborne);
+      const sheet = useLeapSprite && actionSheet ? actionSheet : runSheet;
+      const cellSize = useLeapSprite ? SPRITE_SHEETS.lokiActions.cellSize : SPRITE_SHEETS.lokiRunJump.cellSize;
+      const gallopOrder = [0, 1, 2, 3];
+      const frame = useLeapSprite ? 1 : gallopOrder[Math.floor(state.animCycle * speedAnim) % 4];
+
+      ctx.drawImage(
+        sheet,
+        frame * cellSize,
+        0,
+        cellSize,
+        cellSize,
+        Math.round(-baseSize / 2),
+        Math.round(-baseSize + 10),
+        baseSize,
+        baseSize,
+      );
+
+      const frameBob = useLeapSprite
+        ? -Math.round(baseSize * 0.05)
+        : frame === 1
+          ? Math.round(baseSize * 0.09)
+          : frame === 3
+            ? -Math.round(baseSize * 0.04)
+            : 0;
+
+      drawEquippedAccessories(
+        ctx,
+        assets,
+        'loki',
+        state.equippedLokiSlots,
+        'back',
+        0,
+        Math.round(-baseSize + 10),
+        baseSize,
+        baseSize,
+        frameBob,
+      );
+    }
 
     if (state.alertTimer > 0 && !state.catching) {
       const pop = Math.round(Math.sin(state.time * 16) * 2);

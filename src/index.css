@@ -11,7 +11,12 @@
   --coral: #ff595e;
   --cyan: #19c3fb;
   --green: #58b847;
-  --pink: #ff6996;
+  --pink: #f472b6;
+  --rose-soft: #fda4af;
+  --rose-pale: #fce7f3;
+  --silver-light: #e2e8f0;
+  --silver: #cbd5e1;
+  --silver-dark: #94a3b8;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -113,7 +118,7 @@ textarea {
   color: #fff6e0;
   border: 3px solid #24192e;
   box-shadow:
-    inset 0 2px 0 #47376c,
+    inset 0 2px 0 #94a3b8,
     inset 0 -3px 0 #1b142d,
     0 4px 0 #24192e;
 }
@@ -123,22 +128,53 @@ textarea {
   color: #fff6e0;
   border: 2px solid #24192e;
   box-shadow:
-    inset 0 2px 0 #423057,
-    0 3px 0 rgba(18, 11, 27, 0.75);
+    inset 0 2px 0 #cbd5e1,
+    inset 0 -2px 0 #47376c,
+    0 3px 0 rgba(18, 11, 27, 0.78);
+}
+
+/* Tarjeta 16-bit con marco metálico plateado suave */
+.pixel-card-silver {
+  background-color: #fff6e0;
+  color: #24192e;
+  border: 3px solid #24192e;
+  box-shadow:
+    inset 0 2px 0 #e2e8f0,
+    inset 0 -2px 0 #94a3b8,
+    0 3px 0 #24192e;
+}
+
+/* Tarjeta equipada/activa con acento rosado suave y brillo plateado */
+.pixel-card-rose {
+  background-color: #fce7f3;
+  color: #24192e;
+  border: 3px solid #24192e;
+  box-shadow:
+    inset 0 0 0 2px #f472b6,
+    inset 0 3px 0 #e2e8f0,
+    0 3px 0 #24192e;
+}
+
+/* Marco metálico plateado para íconos de copas y logros */
+.pixel-icon-silver {
+  border: 2px solid #24192e;
+  box-shadow:
+    inset 0 2px 0 #e2e8f0,
+    inset 0 -2px 0 #94a3b8;
 }
 
 /* Bisel especular 16-bit para barras de progreso */
 .pixel-bar-fill {
-  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.45);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.5);
 }
 
-/* Marco pergamino doble 16-bit para cartas de cumpleanos */
+/* Marco pergamino doble 16-bit con acento rosado suave para cartas de cumpleanos */
 .pixel-letter-paper {
-  background-color: #fffaf0;
+  background-color: #fffaf5;
   border: 3px solid #24192e;
   box-shadow:
-    inset 0 0 0 3px #fffaf0,
-    inset 0 0 0 5px #d9b882;
+    inset 0 0 0 3px #fce7f3,
+    inset 0 0 0 5px #fda4af;
 }
 
 /* Botones biselados 16-bit presionables */
@@ -183,12 +219,15 @@ textarea {
   background-color: #ff8c24;
   color: #fff8e7;
   text-shadow: 0 1px 0 #24192e;
+  box-shadow:
+    inset 0 3px 0 #fda4af,
+    inset 0 -4px 0 rgba(36, 25, 46, 0.28),
+    0 4px 0 #24192e;
 }
 
 .pixel-btn-green {
   background-color: #58b847;
-  color: #fff8e7;
-  text-shadow: 0 1px 0 #24192e;
+  color: #24192e;
 }
 
 .pixel-btn-cyan {
@@ -197,14 +236,21 @@ textarea {
 }
 
 .pixel-btn-pink {
-  background-color: #ff6996;
-  color: #fff8e7;
-  text-shadow: 0 1px 0 #24192e;
+  background-color: #f472b6;
+  color: #24192e;
+  box-shadow:
+    inset 0 3px 0 #fce7f3,
+    inset 0 -4px 0 rgba(157, 23, 77, 0.35),
+    0 4px 0 #24192e;
 }
 
 .pixel-btn-cream {
   background-color: #fff6e0;
   color: #24192e;
+  box-shadow:
+    inset 0 3px 0 #e2e8f0,
+    inset 0 -3px 0 #cbd5e1,
+    0 4px 0 #24192e;
 }
 
 .pixel-btn-dark {

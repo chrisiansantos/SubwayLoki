@@ -6,18 +6,22 @@ export interface SkinDefinition {
   subtitle: string;
   turnaroundKey: SpriteSheetKey;
   runJumpKey: SpriteSheetKey;
+  /** Hoja oficial 4x3 frente vistiendo cada accesorio de Valentina */
+  wearingFrontKey: SpriteSheetKey;
+  /** Hoja oficial 4x3 espalda vistiendo cada accesorio de Valentina */
+  wearingBackKey: SpriteSheetKey;
   unlockCostCoins: number;
   requiredTrophies?: number;
   accentColor: string;
+  /** Ajuste fino vertical para accesorios de cabeza segun peinado/moño del outfit */
+  headOffsetDy?: number;
+  /** Si el outfit ya trae una corona integrada en su sprite base */
+  hasBuiltInCrown?: boolean;
   isDefault?: boolean;
 }
 
 /**
- * Catálogo modular de outfits de Valentina.
- * Para añadir nuevos outfits (ej. Cumple, Deportiva, Hoodie):
- * 1. Coloca los originales en Sprites/ y ejecútalos con scripts/process-assets.mjs.
- * 2. Registra sus hojas en src/data/spriteAtlas.ts (SPRITE_SHEETS).
- * 3. Agrega la entrada aquí (el cargador AssetLoader y el Armario los detectan automáticamente).
+ * Catálogo modular de outfits de Valentina (los 4 con spritesheets 1x4 + hojas 4x3 frente/espalda con accesorios).
  */
 export const SKINS: SkinDefinition[] = [
   {
@@ -26,8 +30,11 @@ export const SKINS: SkinDefinition[] = [
     subtitle: 'Suéter oscuro, shorts y botas clásicas.',
     turnaroundKey: 'valentinaBase',
     runJumpKey: 'valentinaRunJump',
+    wearingFrontKey: 'valentinaWearing',
+    wearingBackKey: 'valentinaWearingBack',
     unlockCostCoins: 0,
     accentColor: '#ff8c24',
+    headOffsetDy: 0,
     isDefault: true,
   },
   {
@@ -36,8 +43,11 @@ export const SKINS: SkinDefinition[] = [
     subtitle: 'Top gris, jeans relajados y tenis rápidos.',
     turnaroundKey: 'valentinaJeans',
     runJumpKey: 'valentinaJeansRunJump',
+    wearingFrontKey: 'valentinaJeansWearing',
+    wearingBackKey: 'valentinaJeansWearingBack',
     unlockCostCoins: 180,
     accentColor: '#19c3fb',
+    headOffsetDy: 0.015,
   },
   {
     id: 'valentina_psicologa',
@@ -45,14 +55,26 @@ export const SKINS: SkinDefinition[] = [
     subtitle: 'Uniforme oficial UPB: analiza cada salto.',
     turnaroundKey: 'valentinaPsicologa',
     runJumpKey: 'valentinaPsicologaRunJump',
+    wearingFrontKey: 'valentinaPsicologaWearing',
+    wearingBackKey: 'valentinaPsicologaWearingBack',
     unlockCostCoins: 350,
     requiredTrophies: 250,
     accentColor: '#ff595e',
+    headOffsetDy: -0.025,
   },
-  // TODO: Próximos outfits listos para registrar cuando lleguen sus sprites:
-  // - valentina_cumple
-  // - valentina_deportiva
-  // - valentina_hoodie
+  {
+    id: 'valentina_cumple',
+    name: 'Cumpleañera',
+    subtitle: 'Vestido rosa y coronita dorada de celebración.',
+    turnaroundKey: 'valentinaCumple',
+    runJumpKey: 'valentinaCumpleRunJump',
+    wearingFrontKey: 'valentinaCumpleWearing',
+    wearingBackKey: 'valentinaCumpleWearingBack',
+    unlockCostCoins: 240,
+    accentColor: '#f472b6',
+    headOffsetDy: -0.01,
+    hasBuiltInCrown: true,
+  },
 ];
 
 export function getSkinById(id: string): SkinDefinition {

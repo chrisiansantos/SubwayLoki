@@ -6,8 +6,23 @@ import type { AssetLoader } from './AssetLoader';
 import type { AudioManager } from './AudioManager';
 import { GAME_WIDTH, MAGNET_RADIUS, Renderer } from './Renderer';
 
-export type ObstacleKind = 'cone' | 'bench' | 'puddle' | 'barrier';
-export type CollectibleKind = 'coin' | 'bone' | 'magnet' | 'balloon';
+export type ObstacleKind =
+  | 'cone'
+  | 'bench'
+  | 'puddle'
+  | 'barrier'
+  | 'trashcan'
+  | 'planter'
+  | 'bollard';
+export type CollectibleKind =
+  | 'coin'
+  | 'bone'
+  | 'magnet'
+  | 'balloon'
+  | 'cupcake'
+  | 'star'
+  | 'wings'
+  | 'shield';
 
 export interface ObstacleEntity {
   id: number;
@@ -65,6 +80,9 @@ export interface HudSnapshot {
   alertActive: boolean;
   magnetRatio: number;
   balloonRatio: number;
+  wingsRatio: number;
+  starRatio: number;
+  shieldActive: boolean;
   speedRatio: number;
   paused: boolean;
   resumeCountdown: number;
@@ -109,6 +127,9 @@ export interface GameStateSnapshot {
   catching: boolean;
   magnetTimer: number;
   balloonTimer: number;
+  wingsTimer: number;
+  starTimer: number;
+  shieldActive: boolean;
   shakeTimer: number;
   shakeIntensity: number;
   flashAlpha: number;
@@ -144,8 +165,11 @@ const MAX_SPEED = 520;
 const DIFFICULTY_CAP_DISTANCE = 1100;
 const GRAVITY = 1520;
 const JUMP_VELOCITY = 545;
+const WINGS_JUMP_VELOCITY = 675;
 const MAGNET_DURATION = 9.0;
 const BALLOON_DURATION = 10.0;
+const WINGS_DURATION = 9.0;
+const STAR_DURATION = 8.0;
 const ALERT_DURATION = 7.5;
 
 export class GameEngine {
@@ -234,6 +258,9 @@ export class GameEngine {
   // Power-ups y Juice
   private magnetTimer = 0;
   private balloonTimer = 0;
+  private wingsTimer = 0;
+  private starTimer = 0;
+  private shieldActive = false;
   private confettiTimer = 0;
   private shakeTimer = 0;
   private shakeIntensity = 0;
@@ -394,6 +421,9 @@ export class GameEngine {
 
     this.magnetTimer = 0;
     this.balloonTimer = 0;
+    this.wingsTimer = 0;
+    this.starTimer = 0;
+    this.shieldActive = false;
     this.shakeTimer = 0;
     this.flashAlpha = 0;
 
@@ -593,7 +623,7 @@ export class GameEngine {
     }
     if (type === 'jump') {
       if (this.playerZ <= 2) {
-        this.vz = JUMP_VELOCITY;
+        this.vz = this.wingsTimer > 0 ? WINGS_JUMP_VELOCITY : JUMP_VELOCITY;
         this.playerZ = 1;
         this.rollTimer = 0;
         this.pendingFastFallRoll = false;
@@ -601,7 +631,7 @@ export class GameEngine {
         this.squashY = 1.24;
         this.jumps += 1;
         this.audio.playJump();
-        this.spawnDust(this.playerX, this.playerY + 2, 7);
+        this.spawnDust(this.playerX, this.playerY + 2, this.wingsTimer > 0 ? 11 : 7);
         return true;
       }
       return false;
@@ -683,8 +713,8 @@ export class GameEngine {
       this.catchTimer += dt;
       this.animCycle += dt * 1.4;
       this.lokiX += (this.playerX - this.lokiX) * Math.min(1, dt * 14);
-      this.lokiY += (this.playerY + 14 - this.lokiY) * Math.min(1, dt * 10);
-      this.lokiZ = Math.sin(Math.min(1, this.catchTimer / 0.45) * Math.PI) * 34;
+      this.lokiY += (this.playerY + 22 - this.lokiY) * Math.min(1, dt * 10);
+      this.lokiZ = Math.sin(Math.min(1, this.catchTimer / 0.45) * Math.PI) * 20;
 
       if (Math.random() < 0.35) {
         this.particles.push({
@@ -759,6 +789,8 @@ export class GameEngine {
     if (this.invulnTimer > 0) this.invulnTimer = Math.max(0, this.invulnTimer - dt);
     if (this.rollTimer > 0) this.rollTimer = Math.max(0, this.rollTimer - dt);
     if (this.magnetTimer > 0) this.magnetTimer = Math.max(0, this.magnetTimer - dt);
+    if (this.wingsTimer > 0) this.wingsTimer = Math.max(0, this.wingsTimer - dt);
+    if (this.starTimer > 0) this.starTimer = Math.max(0, this.starTimer - dt);
     if (this.balloonTimer > 0) {
       this.balloonTimer = Math.max(0, this.balloonTimer - dt);
       this.confettiTimer -= dt;
@@ -905,30 +937,34 @@ export class GameEngine {
 
     switch (patternType) {
       case 0: {
-        // Patron 0: Cono + arco parabolico de 5 huellitas guiando el salto exacto
-        this.spawnObstacle('cone', openLane, baseY);
+        // Patron 0: Cono o Bolardo + arco parabolico de 5 huellitas guiando el salto exacto
+        const lowKind: ObstacleKind = Math.random() < 0.55 ? 'cone' : 'bollard';
+        this.spawnObstacle(lowKind, openLane, baseY);
         const arc = this.spawnCoinArc(openLane, baseY, 5, 84);
         trackMin(arc.minY);
         if (this.patternCount > 2) {
-          this.spawnObstacle('bench', otherLanes[0], baseY - 12);
+          this.spawnObstacle(Math.random() < 0.5 ? 'bench' : 'planter', otherLanes[0], baseY - 12);
           trackMin(baseY - 12);
         }
         break;
       }
       case 1: {
-        // Patron 1: Dos obstaculos + linea rapida de huellitas por el carril abierto
-        this.spawnObstacle('bench', otherLanes[0], baseY);
-        this.spawnObstacle(Math.random() < 0.5 ? 'cone' : 'barrier', otherLanes[1], baseY);
+        // Patron 1: Dos obstaculos variados + linea rapida de huellitas por el carril abierto
+        const tallKind: ObstacleKind = Math.random() < 0.5 ? 'trashcan' : 'bench';
+        const sideKind: ObstacleKind =
+          Math.random() < 0.34 ? 'cone' : Math.random() < 0.67 ? 'bollard' : 'barrier';
+        this.spawnObstacle(tallKind, otherLanes[0], baseY);
+        this.spawnObstacle(sideKind, otherLanes[1], baseY);
         trackMin(this.spawnCoinLine(openLane, baseY + 55, 5, 36));
         break;
       }
       case 2: {
-        // Patron 2: Slalom escalonado con monedas serpenteantes
+        // Patron 2: Slalom escalonado con monedas serpenteantes (con jardineras y botes)
         const l1 = openLane;
         const l2 = (openLane + 1) % 3;
         const l3 = (openLane + 2) % 3;
-        this.spawnObstacle('cone', l2, baseY + 40);
-        this.spawnObstacle('bench', l3, baseY - 15);
+        this.spawnObstacle(Math.random() < 0.5 ? 'cone' : 'bollard', l2, baseY + 40);
+        this.spawnObstacle(Math.random() < 0.5 ? 'planter' : 'trashcan', l3, baseY - 15);
         this.spawnObstacle('barrier', l1, baseY - 80);
         trackMin(baseY - 80);
         trackMin(this.spawnCoinLine(l1, baseY + 75, 3, 34));
@@ -945,9 +981,9 @@ export class GameEngine {
         break;
       }
       case 4: {
-        // Patron 4: Doble valla con premio en linea en el carril libre
-        this.spawnObstacle('barrier', otherLanes[0], baseY);
-        this.spawnObstacle('barrier', otherLanes[1], baseY);
+        // Patron 4: Doble valla o jardinera/bote con premio en linea en el carril libre
+        this.spawnObstacle(Math.random() < 0.55 ? 'barrier' : 'planter', otherLanes[0], baseY);
+        this.spawnObstacle(Math.random() < 0.55 ? 'barrier' : 'trashcan', otherLanes[1], baseY);
         trackMin(this.spawnCoinLine(openLane, baseY + 55, 5, 36));
         break;
       }
@@ -956,15 +992,15 @@ export class GameEngine {
         trackMin(this.spawnCoinLine(0, baseY + 60, 3, 36));
         trackMin(this.spawnCoinLine(1, baseY - 48, 3, 36));
         trackMin(this.spawnCoinLine(2, baseY - 156, 3, 36));
-        this.spawnObstacle('cone', 2, baseY + 40);
-        this.spawnObstacle('cone', 0, baseY - 120);
+        this.spawnObstacle(Math.random() < 0.5 ? 'cone' : 'bollard', 2, baseY + 40);
+        this.spawnObstacle(Math.random() < 0.5 ? 'planter' : 'cone', 0, baseY - 120);
         trackMin(baseY - 156);
         break;
       }
       default: {
         // Patron 6: Gauntlet rapido (dos carriles escalonados + arco en valla)
-        this.spawnObstacle('bench', otherLanes[0], baseY + 24);
-        this.spawnObstacle('cone', otherLanes[1], baseY - 14);
+        this.spawnObstacle(Math.random() < 0.5 ? 'trashcan' : 'bench', otherLanes[0], baseY + 24);
+        this.spawnObstacle(Math.random() < 0.5 ? 'planter' : 'bollard', otherLanes[1], baseY - 14);
         this.spawnObstacle('barrier', openLane, baseY - 70);
         const arc = this.spawnCoinArc(openLane, baseY - 70, 5, 84);
         trackMin(arc.minY);
@@ -979,12 +1015,14 @@ export class GameEngine {
 
     if (shouldSpawnPower) {
       let kind: CollectibleKind;
-      if (bonePity || (this.alertTimer > 0 && Math.random() < 0.6)) {
+      if (bonePity || (this.alertTimer > 0 && Math.random() < 0.55)) {
         kind = 'bone';
         this.patternsSinceBone = 0;
       } else {
-        const roll = Math.random();
-        kind = roll < 0.36 ? 'magnet' : roll < 0.72 ? 'balloon' : 'bone';
+        const pool: CollectibleKind[] = ['magnet', 'balloon', 'bone', 'cupcake', 'star', 'wings', 'shield'];
+        // Evitar duplicar escudo si ya tiene uno activo
+        const filteredPool = this.shieldActive ? pool.filter((k) => k !== 'shield') : pool;
+        kind = filteredPool[Math.floor(Math.random() * filteredPool.length)];
         if (kind === 'bone') this.patternsSinceBone = 0;
       }
       const powerY = patternMinY - 82;
@@ -1067,14 +1105,18 @@ export class GameEngine {
       const distX = Math.abs(o.x - this.playerX);
 
       const hitY = o.kind === 'puddle' ? 18 : 19;
-      const hitX = o.kind === 'bench' ? 25 : 22;
+      const hitX =
+        o.kind === 'bench' ? 25 : o.kind === 'planter' ? 23 : o.kind === 'bollard' ? 20 : 22;
 
       if (distY < hitY && distX < hitX) {
         const clearedByJump =
           (o.kind === 'puddle' && this.playerZ > 12) ||
           (o.kind === 'cone' && this.playerZ > 22) ||
+          (o.kind === 'bollard' && this.playerZ > 24) ||
           (o.kind === 'barrier' && this.playerZ > 24) ||
-          (o.kind === 'bench' && this.playerZ > 36);
+          (o.kind === 'planter' && this.playerZ > 28) ||
+          (o.kind === 'bench' && this.playerZ > 36) ||
+          (o.kind === 'trashcan' && this.playerZ > 44);
 
         const clearedByRoll =
           o.kind === 'barrier' &&
@@ -1100,6 +1142,23 @@ export class GameEngine {
         if (this.invulnTimer > 0) continue;
 
         o.hit = true;
+
+        // Burbuja de escudo: absorbe cualquier choque o charco sin perder racha!
+        if (this.shieldActive) {
+          this.shieldActive = false;
+          this.invulnTimer = 1.35;
+          this.hitStopTimer = 0.03;
+          this.shakeTimer = 0.2;
+          this.shakeIntensity = 5;
+          this.flashColor = 'rgba(25, 195, 251, ALPHA)';
+          this.flashAlpha = 0.42;
+          this.audio.playPowerUp('bone');
+          this.spawnGoldBurst(this.playerX, this.playerY - 30, 18, '#19c3fb');
+          this.spawnFloatingText(this.playerX, this.playerY - 78, '¡ESCUDO SALVÓ!', '#19c3fb', 10);
+          this.emitHud();
+          continue;
+        }
+
         if (o.kind === 'puddle') {
           this.spawnWaterSplash(o.x, o.y);
           if (this.alertTimer > 0) {
@@ -1224,6 +1283,38 @@ export class GameEngine {
       this.flashAlpha = 0.32;
       this.spawnConfetti(22);
       this.spawnFloatingText(this.playerX, this.playerY - 72, '¡GLOBOS x2!', '#ffca3a', 11);
+    } else if (c.kind === 'cupcake') {
+      const bonusCoins = this.balloonTimer > 0 ? 10 : 5;
+      this.coins += bonusCoins;
+      this.score += 220 * this.getEffectiveMultiplier();
+      this.audio.playPowerUp('balloon');
+      this.flashColor = 'rgba(255, 130, 175, ALPHA)';
+      this.flashAlpha = 0.32;
+      this.spawnConfetti(18);
+      this.spawnGoldBurst(c.x, c.y - c.z, 12, '#ff6996');
+      this.spawnFloatingText(this.playerX, this.playerY - 74, `¡CUPCAKE +${bonusCoins}!`, '#ff6996', 10);
+    } else if (c.kind === 'star') {
+      this.starTimer = STAR_DURATION;
+      this.addComboCharge(1.5);
+      this.audio.playPowerUp('magnet');
+      this.flashColor = 'rgba(255, 202, 58, ALPHA)';
+      this.flashAlpha = 0.35;
+      this.spawnGoldBurst(c.x, c.y - c.z, 16, '#ffca3a');
+      this.spawnFloatingText(this.playerX, this.playerY - 74, '¡ESTRELLA x2 PTS!', '#ffca3a', 10);
+    } else if (c.kind === 'wings') {
+      this.wingsTimer = WINGS_DURATION;
+      this.audio.playPowerUp('magnet');
+      this.flashColor = 'rgba(64, 224, 208, ALPHA)';
+      this.flashAlpha = 0.3;
+      this.spawnGoldBurst(c.x, c.y - c.z, 14, '#40e0d0');
+      this.spawnFloatingText(this.playerX, this.playerY - 74, '¡SUPER SALTO!', '#40e0d0', 10);
+    } else if (c.kind === 'shield') {
+      this.shieldActive = true;
+      this.audio.playPowerUp('bone');
+      this.flashColor = 'rgba(25, 195, 251, ALPHA)';
+      this.flashAlpha = 0.35;
+      this.spawnGoldBurst(c.x, c.y - c.z, 16, '#19c3fb');
+      this.spawnFloatingText(this.playerX, this.playerY - 74, '¡ESCUDO ACTIVO!', '#19c3fb', 10);
     }
     this.emitHud();
   }
@@ -1304,7 +1395,8 @@ export class GameEngine {
   }
 
   private getEffectiveMultiplier(): number {
-    return this.comboMultiplier + (this.permanentMultiplier - 1);
+    const base = this.comboMultiplier + (this.permanentMultiplier - 1);
+    return this.starTimer > 0 ? base * 2 : base;
   }
 
   private evaluateLiveMissions(): void {
@@ -1498,6 +1590,9 @@ export class GameEngine {
       catching: this.catching,
       magnetTimer: this.magnetTimer,
       balloonTimer: this.balloonTimer,
+      wingsTimer: this.wingsTimer,
+      starTimer: this.starTimer,
+      shieldActive: this.shieldActive,
       shakeTimer: this.shakeTimer,
       shakeIntensity: this.shakeIntensity,
       flashAlpha: this.flashAlpha,
@@ -1523,6 +1618,9 @@ export class GameEngine {
       alertActive: this.alertTimer > 0,
       magnetRatio: Math.max(0, this.magnetTimer / MAGNET_DURATION),
       balloonRatio: Math.max(0, this.balloonTimer / BALLOON_DURATION),
+      wingsRatio: Math.max(0, this.wingsTimer / WINGS_DURATION),
+      starRatio: Math.max(0, this.starTimer / STAR_DURATION),
+      shieldActive: this.shieldActive,
       speedRatio: Math.max(0, Math.min(1, (this.speed - BASE_SPEED) / (MAX_SPEED - BASE_SPEED))),
       paused: this.paused,
       resumeCountdown: this.resumeCountdown > 0 ? Math.ceil(this.resumeCountdown / 0.55) : 0,

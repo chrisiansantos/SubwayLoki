@@ -42,7 +42,7 @@ export const TROPHY_MILESTONES: TrophyMilestone[] = [
     title: 'Sobre Inicial',
     rewardType: 'letter',
     rewardItemId: 'letter_cumple_1',
-    rewardLabel: 'Carta #1: ¡Feliz Cumple!',
+    rewardLabel: 'Carta #1: Un juego para siempre',
   },
   {
     id: 'tr_100',
@@ -66,7 +66,7 @@ export const TROPHY_MILESTONES: TrophyMilestone[] = [
     title: 'Sprinter Cabecera',
     rewardType: 'letter',
     rewardItemId: 'letter_cafe_2',
-    rewardLabel: 'Vale #2: Café y Postre',
+    rewardLabel: 'Vale #2: Tu postre favorito',
   },
   {
     id: 'tr_350',
@@ -82,7 +82,7 @@ export const TROPHY_MILESTONES: TrophyMilestone[] = [
     title: 'Reina del Parque',
     rewardType: 'accessory',
     rewardItemId: 'val_headphones_pink',
-    rewardLabel: 'Audífonos Rosas (Val)',
+    rewardLabel: 'Audífonos Azules (Val)',
   },
   {
     id: 'tr_575',
@@ -90,7 +90,7 @@ export const TROPHY_MILESTONES: TrophyMilestone[] = [
     title: 'Sobre de Cine',
     rewardType: 'letter',
     rewardItemId: 'letter_pelis_3',
-    rewardLabel: 'Vale #3: Tarde de Pelis',
+    rewardLabel: 'Vale #3: ¡Nos vamos al cine!',
   },
   {
     id: 'tr_700',
@@ -106,7 +106,7 @@ export const TROPHY_MILESTONES: TrophyMilestone[] = [
     title: 'Sobre VIP Loki',
     rewardType: 'letter',
     rewardItemId: 'letter_paseo_4',
-    rewardLabel: 'Vale #4: Paseo VIP',
+    rewardLabel: 'Vale #4: Regalito pelito',
   },
   {
     id: 'tr_1000',
@@ -122,7 +122,7 @@ export const TROPHY_MILESTONES: TrophyMilestone[] = [
     title: 'Sobre Dorado',
     rewardType: 'letter',
     rewardItemId: 'letter_comodin_6',
-    rewardLabel: 'Vale #6: Comodín Dorado',
+    rewardLabel: 'Vale #6: Una cita sorpresa',
   },
 ];
 

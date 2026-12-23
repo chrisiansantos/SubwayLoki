@@ -9,7 +9,7 @@ import {
 } from '../components/PixelIcons';
 import { SpriteCell } from '../components/SpriteCell';
 import { ACHIEVEMENTS, type AchievementDefinition } from '../data/achievements';
-import { BIRTHDAY_LETTERS, type BirthdayLetter } from '../data/messages';
+import { BIRTHDAY_LETTERS, BIRTHDAY_LETTERS_TITLE, type BirthdayLetter } from '../data/messages';
 import { OBSTACLE_CELLS } from '../data/spriteAtlas';
 import type { SaveDataV1 } from '../services/storage';
 
@@ -92,12 +92,12 @@ export function AchievementsScreen({
             return (
               <div
                 key={ach.id}
-                className={`border-[3px] border-[#24192e] p-2.5 shadow-[0_4px_0_#24192e] ${
+                className={`p-2.5 ${
                   canClaim
-                    ? 'bg-[#ffca3a] text-[#24192e]'
+                    ? 'pixel-card-rose'
                     : claimed
-                      ? 'bg-[#2a2042] text-[#d9cef2]'
-                      : 'bg-[#fff6e0] text-[#24192e]'
+                      ? 'border-[3px] border-[#24192e] bg-[#2a2042] text-[#d9cef2] shadow-[inset_0_2px_0_#94a3b8,0_4px_0_#24192e]'
+                      : 'pixel-card-silver'
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
@@ -107,8 +107,8 @@ export function AchievementsScreen({
                   </div>
                   <div className="shrink-0">
                     {claimed ? (
-                      <div className="flex items-center gap-1 border-2 border-[#24192e] bg-[#58b847] px-2 py-1 text-[9px] font-bold text-[#fff6e0]">
-                        <CheckPixelIcon size={11} fillColor="#fff6e0" />
+                      <div className="flex items-center gap-1 border-2 border-[#24192e] bg-[#58b847] px-2 py-1 text-[9px] font-bold text-[#24192e]">
+                        <CheckPixelIcon size={11} fillColor="#24192e" />
                         <span>LISTO</span>
                       </div>
                     ) : canClaim ? (
@@ -143,7 +143,7 @@ export function AchievementsScreen({
                 <div className="mt-2 flex items-center gap-2">
                   <div className="h-2.5 flex-1 border-2 border-[#24192e] bg-[#1b1630]">
                     <div
-                      className={`pixel-bar-fill h-full ${reached ? 'bg-[#58b847]' : 'bg-[#19c3fb]'}`}
+                      className={`pixel-bar-fill h-full ${reached ? 'bg-[#f472b6]' : 'bg-[#19c3fb]'}`}
                       style={{ width: `${pct}%` }}
                     />
                   </div>
@@ -157,8 +157,10 @@ export function AchievementsScreen({
         ) : (
           <div className="space-y-3">
             <div className="pixel-panel-dark p-3 text-center">
-              <p className="text-[11px] font-bold text-[#ffca3a]">SOBRES SECRETOS DE CUMPLEAÑOS</p>
-              <p className="mt-1 text-[10px] leading-snug text-[#d9cef2]">
+              <p className="font-pixel-title text-[11px] text-[#fda4af]">
+                ♥ {BIRTHDAY_LETTERS_TITLE} ♥
+              </p>
+              <p className="mt-1.5 text-[10px] leading-snug text-[#e2e8f0]">
                 Reclama tus premios en el Camino de Copas y cumple logros para abrir cada carta y vale especial.
               </p>
             </div>
@@ -178,25 +180,25 @@ export function AchievementsScreen({
                       onOpenLetter(letter.id);
                       setReadingLetter(letter);
                     }}
-                    className={`relative flex flex-col items-center border-[3px] border-[#24192e] p-3 text-center shadow-[0_4px_0_#24192e] transition-transform active:translate-y-0.5 ${
+                    className={`relative flex flex-col items-center p-3 text-center transition-transform active:translate-y-0.5 ${
                       unlocked
                         ? opened
-                          ? 'bg-[#fff6e0] text-[#24192e]'
-                          : 'bg-[#ff6996] text-[#fff6e0]'
-                        : 'bg-[#2a2042] text-[#d9cef2]'
+                          ? 'pixel-card-silver'
+                          : 'border-[3px] border-[#24192e] bg-[#f472b6] text-[#24192e] shadow-[inset_0_2px_0_#fce7f3,0_4px_0_#24192e]'
+                        : 'border-[3px] border-[#24192e] bg-[#2a2042] text-[#e2e8f0] shadow-[inset_0_2px_0_#94a3b8,0_4px_0_#24192e]'
                     }`}
                   >
                     {unlocked && !opened && (
-                      <span className="absolute -right-1 -top-1.5 border-2 border-[#24192e] bg-[#ffca3a] px-1.5 py-0.5 text-[8px] font-bold text-[#24192e]">
-                        ¡NUEVA!
+                      <span className="absolute -right-1 -top-1.5 border-2 border-[#24192e] bg-[#fce7f3] px-1.5 py-0.5 text-[8px] font-bold text-[#9d174d]">
+                        ♥ ¡NUEVA!
                       </span>
                     )}
-                    <span className="mb-1 text-[9px] font-bold uppercase tracking-wider opacity-90">
+                    <span className="mb-1 text-[9px] font-bold uppercase tracking-wider">
                       {letter.numberLabel}
                     </span>
                     <div
-                      className={`my-1.5 flex h-12 w-12 items-center justify-center border-2 border-[#24192e] ${
-                        unlocked ? 'bg-[#fff6e0]' : 'bg-[#362856]'
+                      className={`pixel-icon-silver my-1.5 flex h-12 w-12 items-center justify-center ${
+                        unlocked ? 'bg-[#fce7f3]' : 'bg-[#362856]'
                       }`}
                     >
                       {unlocked ? <EnvelopePixelIcon size={32} open={opened} /> : <LockPixelIcon size={22} />}
@@ -205,8 +207,8 @@ export function AchievementsScreen({
                       {unlocked ? letter.title : 'Sobre Sellado'}
                     </p>
                     <p
-                      className={`mt-1 text-[8px] leading-snug ${
-                        unlocked ? 'opacity-90' : 'text-[#bfb2de]'
+                      className={`mt-1 text-[8px] font-bold leading-snug ${
+                        unlocked ? 'text-[#24192e]' : 'text-[#cbd5e1]'
                       }`}
                     >
                       {unlocked ? (opened ? 'Toca para releer' : '¡Toca para abrir!') : letter.unlockHint}
@@ -224,8 +226,8 @@ export function AchievementsScreen({
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#140e22]/85 p-4">
           <div className="pixel-panel pixel-scroll animate-envelope-pop relative max-h-[88dvh] w-full max-w-[380px] p-4">
             <div className="mb-3 flex items-center justify-between border-b-[3px] border-[#24192e] pb-2">
-              <span className="border-2 border-[#24192e] bg-[#ff6996] px-2 py-0.5 text-[9px] font-bold text-[#fff6e0]">
-                {readingLetter.voucherTag}
+              <span className="border-2 border-[#24192e] bg-[#f472b6] px-2 py-0.5 text-[9px] font-bold text-[#24192e] shadow-[inset_0_1px_0_#fce7f3]">
+                ♥ {readingLetter.voucherTag}
               </span>
               <span className="text-[10px] font-bold text-[#5c476b]">{readingLetter.numberLabel}</span>
             </div>

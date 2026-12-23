@@ -1,8 +1,8 @@
 /**
- * Sintetizador Chiptune 16-bit en Web Audio API puro (0 KB de MP3, carga instantanea offline).
- * Incluye ondas pulse 25%/12.5% reales (PeriodicWave), filtros calidos lowpass anti-fatiga,
- * envolventes ADSR, pausa atenuada estilo Nintendo, proteccion visibilitychange/pagehide/interrupted
- * para iOS Safari y Android Chrome, y limitador maestro anti-clipping.
+ * Sintetizador K-pop 8-bit suave en Web Audio API puro (0 KB de MP3, carga instantanea offline).
+ * Mezcla anti-fatiga pensada para sesiones largas en celular: ondas calidas (triangle + pulse suave),
+ * filtro paso-bajo sedoso (2100 Hz), volumen de musica equilibrado por debajo de los SFX,
+ * pausa atenuada estilo Nintendo y proteccion completa iOS/Android.
  */
 
 export type MusicTrack = 'none' | 'menu' | 'run' | 'gameover';
@@ -12,90 +12,100 @@ function midiToFreq(midi: number): number {
 }
 
 // =========================================================================
-// TEMA MENU: 8 compases (64 corcheas, forma A-B) en Sol Mayor (registro calido G4-G5)
-// Con pickup suave en el paso 63 para loop sin costuras
+// TEMA MENU: K-pop Bubblegum 8-bit suave (114 BPM, Fa Mayor, 64 corcheas A-B)
+// Progresion pop luminosa: Bbmaj7 -> C7 -> Am7 -> Dm7 | Gm7 -> C9 -> Fmaj7 -> C7
 // =========================================================================
 const MENU_LEAD = [
-  // Seccion A (compases 1-4)
-  67, 0, 71, 74, 0, 71, 67, 0,
-  69, 0, 72, 76, 0, 74, 71, 0,
-  67, 71, 74, 79, 0, 76, 74, 71,
-  69, 0, 71, 69, 67, 0, 71, 74,
-  // Seccion B (compases 5-8 — elevacion melodica luminosa + pickup al compas 1)
-  76, 0, 74, 71, 0, 74, 79, 0,
-  76, 0, 72, 69, 0, 72, 74, 0,
-  71, 74, 79, 76, 0, 74, 71, 67,
-  69, 0, 71, 74, 67, 0, 0, 62,
+  // Seccion A (compases 1-4 — melodia dulce sincopada con aire)
+  69, 0, 72, 74, 0, 72, 69, 0,
+  72, 0, 74, 76, 0, 72, 0, 0,
+  72, 0, 76, 74, 0, 72, 69, 65,
+  67, 0, 69, 0, 72, 0, 0, 0,
+  // Seccion B (compases 5-8 — estribillo brillante y calido)
+  74, 0, 72, 69, 0, 74, 77, 0,
+  76, 0, 74, 72, 0, 74, 76, 0,
+  72, 0, 74, 76, 0, 77, 74, 72,
+  69, 0, 67, 0, 65, 0, 0, 67,
 ];
 
 const MENU_BASS = [
-  // G - D - Am - D - Em - C - D - G (registro calido C2-D3 sin chocar con el arp)
-  43, 0, 50, 0, 43, 0, 50, 0,
-  45, 0, 52, 0, 50, 0, 45, 0,
-  40, 0, 47, 0, 48, 0, 43, 0,
-  50, 0, 45, 0, 43, 0, 50, 0,
-  // Seccion B: C - G - Am - D - Em - C - D7 - G
-  48, 0, 43, 0, 43, 0, 50, 0,
-  45, 0, 52, 0, 50, 0, 45, 0,
-  40, 0, 47, 0, 48, 0, 52, 0,
-  50, 0, 45, 50, 43, 0, 50, 47,
+  // Bb - C - Am - Dm | Gm - C - F - C (bajo pop reboton en registro calido)
+  46, 0, 0, 46, 0, 53, 46, 0,
+  48, 0, 0, 48, 0, 55, 48, 0,
+  45, 0, 0, 45, 0, 52, 45, 0,
+  50, 0, 0, 50, 0, 45, 48, 0,
+  // Seccion B: Bb - C - Am - Dm | Gm - C - F - C
+  43, 0, 0, 43, 0, 50, 43, 0,
+  48, 0, 0, 48, 0, 55, 48, 0,
+  41, 0, 0, 41, 0, 48, 45, 0,
+  48, 0, 43, 0, 41, 0, 48, 0,
 ];
 
 const MENU_ARP = [
-  55, 59, 62, 59, 55, 59, 62, 59,
-  57, 60, 64, 60, 54, 57, 62, 57,
-  52, 55, 59, 55, 48, 52, 55, 52,
-  54, 57, 62, 57, 55, 59, 62, 59,
-  60, 64, 67, 64, 55, 59, 62, 59,
-  57, 60, 64, 60, 54, 57, 62, 57,
-  52, 55, 59, 55, 48, 52, 55, 52,
-  54, 57, 60, 62, 55, 59, 62, 59,
+  // Acordes maj7 / m7 chispeantes y ligeros
+  58, 62, 65, 69, 58, 62, 65, 62,
+  60, 64, 67, 70, 60, 64, 67, 64,
+  57, 60, 64, 67, 57, 60, 64, 60,
+  57, 62, 65, 69, 57, 62, 65, 62,
+  58, 62, 67, 62, 58, 62, 67, 62,
+  60, 64, 67, 70, 60, 64, 67, 64,
+  57, 60, 65, 69, 57, 60, 65, 60,
+  58, 60, 64, 67, 57, 60, 65, 60,
 ];
 
 // =========================================================================
-// TEMA CARRERA: 8 compases (128 semicorcheas, forma A-B) energetico estilo Subway Surfers
-// Registro medio-calido (E4-E5) + arpegio de acordes + bateria arcade
+// TEMA CARRERA: K-pop Synth-Pop 8-bit alegre y pegajoso (126 BPM, Sol Mayor, 128 semicorcheas)
+// Progresion Royal Road K-pop: Cmaj7 -> D6 -> Bm7 -> Em7 | Am7 -> D7 -> Gmaj7 -> D7
+// Con espacios de respiro y sincopa brillante para que motive sin saturar jamas
 // =========================================================================
 const RUN_LEAD = [
-  // Seccion A (compases 1-4)
-  64, 0, 67, 0, 72, 0, 71, 0, 67, 0, 69, 0, 67, 0, 0, 0,
-  65, 0, 69, 0, 72, 0, 69, 0, 67, 0, 71, 0, 74, 0, 71, 0,
-  72, 0, 76, 0, 74, 0, 69, 0, 67, 0, 72, 0, 71, 0, 67, 0,
-  65, 0, 69, 0, 71, 0, 74, 0, 72, 0, 0, 72, 76, 0, 0, 0,
-  // Seccion B (compases 5-8 — estribillo con energia!)
-  76, 0, 74, 0, 72, 0, 69, 0, 72, 0, 74, 0, 76, 0, 0, 0,
-  74, 0, 71, 0, 67, 0, 71, 0, 74, 0, 72, 0, 71, 0, 67, 0,
-  69, 0, 72, 0, 76, 0, 74, 0, 72, 0, 69, 0, 67, 0, 72, 0,
-  71, 0, 74, 0, 76, 0, 74, 0, 72, 0, 0, 67, 71, 0, 67, 0,
+  // Compas 1 (Cmaj7 -> D6): gancho sincopado alegre
+  71, 0, 0, 74, 0, 0, 71, 0, 69, 0, 71, 0, 74, 0, 0, 0,
+  // Compas 2 (Bm7 -> Em7): respuesta saltarina
+  74, 0, 0, 76, 0, 0, 74, 0, 71, 0, 69, 0, 67, 0, 0, 0,
+  // Compas 3 (Am7 -> D7): subida luminosa
+  69, 0, 71, 0, 72, 0, 74, 0, 71, 0, 0, 69, 67, 0, 69, 0,
+  // Compas 4 (Gmaj7 -> Dsus4): resolucion fresca con pickup
+  71, 0, 0, 74, 0, 0, 71, 0, 0, 0, 69, 0, 71, 0, 74, 0,
+  // Compas 5 (Cmaj7 -> D7 — estribillo K-pop con chispa!)
+  76, 0, 0, 74, 0, 71, 74, 0, 76, 0, 0, 79, 0, 0, 76, 0,
+  // Compas 6 (Bm7 -> Em7): eco melodico pegajoso
+  74, 0, 0, 71, 0, 69, 71, 0, 74, 0, 76, 0, 71, 0, 0, 0,
+  // Compas 7 (Am7 -> Bm7 -> Cmaj7): escalera pop brillante
+  72, 0, 71, 0, 69, 0, 71, 0, 72, 0, 74, 0, 76, 0, 74, 0,
+  // Compas 8 (D7 -> Gmaj7): cierre suave y loop perfecto
+  74, 0, 0, 71, 0, 0, 69, 0, 67, 0, 0, 0, 69, 0, 71, 0,
 ];
 
 const RUN_BASS = [
-  // C - Em - F - G - Am - Em - F - G/C (registro solido C2-G3)
-  36, 0, 48, 0, 36, 0, 48, 0, 40, 0, 52, 0, 40, 0, 43, 0,
-  41, 0, 53, 0, 41, 0, 53, 0, 43, 0, 55, 0, 43, 0, 47, 0,
-  45, 0, 57, 0, 45, 0, 52, 0, 40, 0, 52, 0, 43, 0, 50, 0,
-  41, 0, 53, 0, 43, 0, 55, 0, 36, 0, 48, 36, 43, 0, 48, 0,
-  // Seccion B: F - G - Em - Am - Dm - G - C - G
-  41, 0, 53, 0, 41, 0, 53, 0, 43, 0, 55, 0, 43, 0, 55, 0,
-  40, 0, 52, 0, 40, 0, 52, 0, 45, 0, 57, 0, 45, 0, 52, 0,
-  38, 0, 50, 0, 38, 0, 50, 0, 43, 0, 55, 0, 43, 0, 50, 0,
-  43, 0, 55, 0, 43, 0, 55, 0, 36, 0, 48, 0, 43, 0, 47, 0,
+  // Bajo pop/disco en octavas (C - D - B - E | A - D - G - D)
+  48, 0, 0, 60, 0, 48, 60, 0, 50, 0, 0, 62, 0, 50, 62, 0,
+  47, 0, 0, 59, 0, 47, 59, 0, 40, 0, 0, 52, 0, 40, 47, 0,
+  45, 0, 0, 57, 0, 45, 57, 0, 50, 0, 0, 62, 0, 50, 57, 0,
+  43, 0, 0, 55, 0, 43, 55, 0, 50, 0, 50, 0, 54, 0, 57, 0,
+  // Seccion B: C - D - B - E | A - B - C - D
+  48, 0, 0, 60, 0, 48, 60, 0, 50, 0, 0, 62, 0, 50, 62, 0,
+  47, 0, 0, 59, 0, 47, 59, 0, 40, 0, 0, 52, 0, 40, 52, 0,
+  45, 0, 0, 57, 0, 47, 0, 59, 48, 0, 0, 60, 0, 48, 60, 0,
+  50, 0, 0, 62, 0, 50, 57, 0, 43, 0, 0, 55, 0, 43, 47, 0,
 ];
 
 const RUN_ARP = [
-  60, 64, 67, 64, 60, 64, 67, 64, 59, 64, 67, 64, 59, 64, 67, 64,
-  60, 65, 69, 65, 60, 65, 69, 65, 59, 62, 67, 62, 59, 62, 67, 62,
-  57, 60, 64, 60, 57, 60, 64, 60, 59, 64, 67, 64, 59, 62, 67, 62,
-  60, 65, 69, 65, 59, 62, 67, 62, 60, 64, 67, 72, 60, 64, 67, 64,
-  60, 65, 69, 65, 60, 65, 69, 65, 59, 62, 67, 62, 59, 62, 67, 62,
-  59, 64, 67, 64, 59, 64, 67, 64, 57, 60, 64, 60, 57, 60, 64, 60,
-  57, 62, 65, 62, 57, 62, 65, 62, 59, 62, 67, 62, 59, 62, 67, 62,
-  59, 62, 67, 62, 59, 62, 67, 62, 60, 64, 67, 64, 59, 62, 67, 62,
+  // Acordes pop maj7/m7 muy suaves de acompañamiento
+  60, 64, 67, 71, 60, 64, 67, 64, 62, 66, 69, 71, 62, 66, 69, 66,
+  59, 62, 66, 69, 59, 62, 66, 62, 59, 64, 67, 71, 59, 64, 67, 64,
+  57, 60, 64, 67, 57, 60, 64, 60, 60, 62, 66, 69, 60, 62, 66, 62,
+  59, 62, 67, 71, 59, 62, 67, 62, 62, 66, 67, 69, 62, 66, 69, 66,
+  60, 64, 67, 71, 60, 64, 67, 64, 62, 66, 69, 72, 62, 66, 69, 66,
+  59, 62, 66, 69, 59, 62, 66, 62, 59, 64, 67, 71, 59, 64, 67, 64,
+  57, 60, 64, 67, 59, 62, 66, 69, 60, 64, 67, 71, 60, 64, 67, 64,
+  60, 62, 66, 69, 60, 62, 66, 62, 59, 62, 67, 71, 59, 62, 67, 62,
 ];
 
+// Ritmo K-pop disco-pop ligero (four-on-the-floor suave + clap en 2 y 4 + off-beat hat)
 const RUN_DRUMS = [
-  'K', '.', 'H', '.', 'S', '.', 'H', 'K', 'K', '.', 'H', '.', 'S', '.', 'H', '.',
-  'K', '.', 'H', '.', 'S', '.', 'H', '.', 'K', 'K', 'H', '.', 'S', '.', 'H', 'S',
+  'K', '.', 'H', '.', 'S', '.', 'H', '.', 'K', '.', 'H', '.', 'S', '.', 'H', 'K',
+  'K', '.', 'H', '.', 'S', '.', 'H', '.', 'K', '.', 'H', 'K', 'S', '.', 'H', '.',
 ];
 
 // Escala pentatonica calida para combos de huellitas (G4..C6, nunca estridente)
@@ -239,14 +249,14 @@ export class AudioManager {
     const trackLoopGain = ctx.createGain();
     trackLoopGain.gain.value = 1;
 
-    // Filtro calido 16-bit (tambien usado para el efecto "pausa atenuada" estilo Nintendo)
+    // Filtro sedoso anti-fatiga: suaviza armonicos chillones del 8-bit manteniendo brillo pop
     const musicFilter = ctx.createBiquadFilter();
     musicFilter.type = 'lowpass';
-    musicFilter.frequency.value = this.gamePaused ? 720 : 3200;
-    musicFilter.Q.value = 0.7;
+    musicFilter.frequency.value = this.gamePaused ? 650 : 2100;
+    musicFilter.Q.value = 0.55;
 
     const sfxGain = ctx.createGain();
-    sfxGain.gain.value = this.sfxEnabled ? 0.62 : 0;
+    sfxGain.gain.value = this.sfxEnabled ? 0.66 : 0;
 
     const sfxFilter = ctx.createBiquadFilter();
     sfxFilter.type = 'lowpass';
@@ -288,7 +298,8 @@ export class AudioManager {
 
   private targetMusicGain(): number {
     if (!this.musicEnabled) return 0;
-    return this.gamePaused ? 0.14 : 0.36;
+    // Volumen de musica notablemente por debajo de los SFX (0.66) para no cansar en sesiones largas
+    return this.gamePaused ? 0.09 : 0.22;
   }
 
   /**
@@ -338,7 +349,7 @@ export class AudioManager {
       this.musicGain.gain.cancelScheduledValues(now);
       this.musicGain.gain.setTargetAtTime(this.targetMusicGain(), now, 0.025);
       this.sfxGain.gain.cancelScheduledValues(now);
-      this.sfxGain.gain.setTargetAtTime(sfxEnabled ? 0.62 : 0, now, 0.015);
+      this.sfxGain.gain.setTargetAtTime(sfxEnabled ? 0.66 : 0, now, 0.015);
     }
     if (!musicEnabled) {
       this.stopScheduler();
@@ -360,7 +371,7 @@ export class AudioManager {
     this.musicGain.gain.cancelScheduledValues(now);
     this.musicGain.gain.setTargetAtTime(this.targetMusicGain(), now, 0.05);
     this.musicFilter.frequency.cancelScheduledValues(now);
-    this.musicFilter.frequency.setTargetAtTime(paused ? 720 : 3200, now, 0.06);
+    this.musicFilter.frequency.setTargetAtTime(paused ? 650 : 2100, now, 0.06);
   }
 
   setTrack(track: MusicTrack, forceRestart = false): void {
@@ -437,12 +448,12 @@ export class AudioManager {
     while (this.nextNoteTime < this.ctx.currentTime + lookAhead && scheduled < 8) {
       scheduled++;
       if (this.currentTrack === 'menu') {
-        const stepDur = 60 / 118 / 2;
+        const stepDur = 60 / 114 / 2;
         this.playMenuStep(this.stepIndex % MENU_LEAD.length, this.nextNoteTime, stepDur);
         this.nextNoteTime += stepDur;
         this.stepIndex++;
       } else if (this.currentTrack === 'run') {
-        const bpm = 134 * this.runSpeedFactor;
+        const bpm = 126 * this.runSpeedFactor;
         const stepDur = 60 / bpm / 4;
         this.playRunStep(this.stepIndex % RUN_LEAD.length, this.nextNoteTime, stepDur);
         this.nextNoteTime += stepDur;
@@ -552,14 +563,25 @@ export class AudioManager {
     const arp = MENU_ARP[step];
 
     if (lead > 0) {
-      const gate = nextLead === 0 ? dur * 1.45 : dur * 0.85;
+      // Melodia K-pop suave: triangle calido + toque sutil de pulse25 8-bit
+      const gate = nextLead === 0 ? dur * 1.55 : dur * 0.88;
+      this.scheduleTone(this.trackLoopGain, {
+        wave: 'triangle',
+        freq: midiToFreq(lead),
+        startTime: time,
+        duration: gate,
+        peakGain: 0.17,
+        attack: 0.012,
+        sustainRatio: 0.65,
+      });
       this.scheduleTone(this.trackLoopGain, {
         wave: 'pulse25',
         freq: midiToFreq(lead),
         startTime: time,
-        duration: gate,
-        peakGain: 0.14,
-        sustainRatio: 0.72,
+        duration: gate * 0.72,
+        peakGain: 0.048,
+        attack: 0.01,
+        sustainRatio: 0.45,
       });
     }
     if (bass > 0) {
@@ -567,24 +589,36 @@ export class AudioManager {
         wave: 'warmBass',
         freq: midiToFreq(bass),
         startTime: time,
-        duration: dur * 1.3,
-        peakGain: 0.24,
-        sustainRatio: 0.78,
+        duration: dur * 1.25,
+        peakGain: 0.22,
+        attack: 0.008,
+        sustainRatio: 0.72,
       });
     }
     if (arp > 0) {
       this.scheduleTone(this.trackLoopGain, {
-        wave: 'pulse12',
+        wave: 'triangle',
         freq: midiToFreq(arp),
         startTime: time,
-        duration: dur * 0.65,
-        peakGain: 0.095,
-        sustainRatio: 0.45,
+        duration: dur * 0.7,
+        peakGain: 0.085,
+        attack: 0.008,
+        sustainRatio: 0.4,
       });
     }
-    // Shaker suave veraniego en tiempos pares
-    if (step % 2 === 1) {
-      this.scheduleNoise(this.trackLoopGain, time, 0.025, 0.035, 'highpass', 7200);
+    // Pulso pop muy suave (shaker + bombo sutil en el 1 y 5)
+    if (step % 4 === 0) {
+      this.scheduleTone(this.trackLoopGain, {
+        wave: 'sine',
+        freq: 118,
+        slideToFreq: 46,
+        startTime: time,
+        duration: 0.075,
+        peakGain: 0.14,
+        attack: 0.004,
+      });
+    } else if (step % 2 === 1) {
+      this.scheduleNoise(this.trackLoopGain, time, 0.022, 0.024, 'highpass', 6200);
     }
   }
 
@@ -597,15 +631,25 @@ export class AudioManager {
     const drum = RUN_DRUMS[step % RUN_DRUMS.length];
 
     if (lead > 0) {
-      // Gate monofonico limpio: solo alarga si el siguiente paso es silencio
-      const gate = nextLead === 0 ? dur * 1.65 : dur * 0.86;
+      // Voz principal K-pop 8-bit brillante pero suave (triangle + pulse25 moderado)
+      const gate = nextLead === 0 ? dur * 1.75 : dur * 0.9;
+      this.scheduleTone(this.trackLoopGain, {
+        wave: 'triangle',
+        freq: midiToFreq(lead),
+        startTime: time,
+        duration: gate,
+        peakGain: 0.17,
+        attack: 0.01,
+        sustainRatio: 0.68,
+      });
       this.scheduleTone(this.trackLoopGain, {
         wave: 'pulse25',
         freq: midiToFreq(lead),
         startTime: time,
-        duration: gate,
-        peakGain: 0.15,
-        sustainRatio: 0.72,
+        duration: gate * 0.78,
+        peakGain: 0.068,
+        attack: 0.009,
+        sustainRatio: 0.5,
       });
     }
     if (bass > 0) {
@@ -613,9 +657,10 @@ export class AudioManager {
         wave: 'warmBass',
         freq: midiToFreq(bass),
         startTime: time,
-        duration: dur * 1.35,
-        peakGain: 0.27,
-        sustainRatio: 0.8,
+        duration: dur * 1.3,
+        peakGain: 0.25,
+        attack: 0.006,
+        sustainRatio: 0.75,
       });
     }
     if (arp > 0) {
@@ -623,36 +668,38 @@ export class AudioManager {
         wave: 'pulse12',
         freq: midiToFreq(arp),
         startTime: time,
-        duration: dur * 0.72,
-        peakGain: 0.072,
-        sustainRatio: 0.42,
+        duration: dur * 0.62,
+        peakGain: 0.048,
+        attack: 0.006,
+        sustainRatio: 0.38,
       });
     }
 
     if (drum === 'K') {
       this.scheduleTone(this.trackLoopGain, {
         wave: 'sine',
-        freq: 150,
-        slideToFreq: 44,
+        freq: 138,
+        slideToFreq: 45,
         startTime: time,
-        duration: 0.09,
-        peakGain: 0.34,
+        duration: 0.082,
+        peakGain: 0.26,
         attack: 0.003,
-        sustainRatio: 0.35,
+        sustainRatio: 0.32,
       });
     } else if (drum === 'S') {
-      this.scheduleNoise(this.trackLoopGain, time, 0.075, 0.16, 'bandpass', 2200, undefined, 0.9);
+      // Clap/snare pop aireado y nada agresivo
+      this.scheduleNoise(this.trackLoopGain, time, 0.065, 0.1, 'bandpass', 2000, undefined, 0.85);
       this.scheduleTone(this.trackLoopGain, {
         wave: 'triangle',
-        freq: 210,
-        slideToFreq: 110,
+        freq: 195,
+        slideToFreq: 115,
         startTime: time,
-        duration: 0.05,
-        peakGain: 0.11,
+        duration: 0.042,
+        peakGain: 0.08,
         attack: 0.003,
       });
     } else if (drum === 'H') {
-      this.scheduleNoise(this.trackLoopGain, time, 0.028, 0.075, 'highpass', 7000);
+      this.scheduleNoise(this.trackLoopGain, time, 0.022, 0.042, 'highpass', 6400);
     }
   }
 

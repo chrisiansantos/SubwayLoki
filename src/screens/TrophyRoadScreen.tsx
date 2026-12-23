@@ -55,7 +55,7 @@ export function TrophyRoadScreen({ save, onBack, onClaimMilestone }: TrophyRoadS
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
               <div
-                className="flex h-11 w-11 shrink-0 items-center justify-center border-[3px] border-[#24192e] font-pixel-title text-xs text-[#24192e]"
+                className="pixel-icon-silver flex h-11 w-11 shrink-0 items-center justify-center font-pixel-title text-xs text-[#24192e]"
                 style={{ backgroundColor: currentLeague.color }}
               >
                 {currentLeague.badgeText}
@@ -77,7 +77,7 @@ export function TrophyRoadScreen({ save, onBack, onClaimMilestone }: TrophyRoadS
 
           <div className="mt-2.5 h-3.5 w-full border-2 border-[#24192e] bg-[#2a2042]">
             <div
-              className="pixel-bar-fill h-full bg-[#ffca3a] transition-all duration-300"
+              className="pixel-bar-fill h-full bg-[#f472b6] transition-all duration-300"
               style={{ width: `${pct}%` }}
             />
           </div>
@@ -113,23 +113,23 @@ export function TrophyRoadScreen({ save, onBack, onClaimMilestone }: TrophyRoadS
           return (
             <div
               key={m.id}
-              className={`flex items-center justify-between gap-2 border-[3px] border-[#24192e] p-2 shadow-[0_4px_0_#24192e] ${
+              className={`flex items-center justify-between gap-2 p-2 ${
                 canClaim
-                  ? 'bg-[#ffca3a] text-[#24192e]'
+                  ? 'pixel-card-rose'
                   : claimed
-                    ? 'bg-[#2a2042] text-[#d9cef2]'
-                    : 'bg-[#fff6e0] text-[#24192e]'
+                    ? 'border-[3px] border-[#24192e] bg-[#2a2042] text-[#e2e8f0] shadow-[inset_0_2px_0_#94a3b8,0_4px_0_#24192e]'
+                    : 'pixel-card-silver'
               }`}
             >
               {/* Meta de copas */}
-              <div className="flex w-12 shrink-0 flex-col items-center border-2 border-[#24192e] bg-[#24192e] py-1.5 text-[#ffca3a]">
+              <div className="pixel-icon-silver flex w-12 shrink-0 flex-col items-center bg-[#24192e] py-1.5 text-[#ffca3a]">
                 <TrophyPixelIcon size={15} />
                 <span className="mt-0.5 text-[9px] font-bold">{m.requiredTrophies}</span>
               </div>
 
               {/* Icono real de la recompensa + texto completo en 2 líneas limpias */}
               <div className="flex min-w-0 flex-1 items-center gap-2">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center border-2 border-[#24192e] bg-[#f2dfb8]">
+                <div className="pixel-icon-silver flex h-10 w-10 shrink-0 items-center justify-center bg-[#f2dfb8]">
                   {m.rewardType === 'coins' ? (
                     <SpriteCell
                       sheet="obstacles"
@@ -158,15 +158,15 @@ export function TrophyRoadScreen({ save, onBack, onClaimMilestone }: TrophyRoadS
               {/* Acción */}
               <div className="shrink-0">
                 {claimed ? (
-                  <div className="flex items-center gap-1 border-2 border-[#24192e] bg-[#58b847] px-2 py-1 text-[9px] font-bold text-[#fff6e0]">
-                    <CheckPixelIcon size={12} fillColor="#fff6e0" />
+                  <div className="flex min-h-[36px] items-center gap-1 border-2 border-[#24192e] bg-[#58b847] px-2 py-1 text-[9px] font-bold text-[#24192e]">
+                    <CheckPixelIcon size={12} fillColor="#24192e" />
                     <span>LISTO</span>
                   </div>
                 ) : canClaim ? (
                   <PixelButton
                     label="RECLAMAR"
                     variant="green"
-                    className="animate-pixel-cta px-2 py-1.5 text-[9px]"
+                    className="animate-pixel-cta min-h-[38px] px-2.5 py-1.5 text-[9px]"
                     onClick={() => onClaimMilestone(m)}
                   />
                 ) : (

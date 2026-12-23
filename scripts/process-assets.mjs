@@ -1041,10 +1041,107 @@ async function optimizePwaIcons() {
     .toFile(maskablePath);
   const mStat = await fs.stat(maskablePath);
   console.log(`[OK] ${'icons/icon-512-maskable.png'.padEnd(40)} 512x512 (clean safe-zone) -> ${(mStat.size / 1024).toFixed(1)} KB`);
+
+  const maskable192Path = path.join(iconsDir, 'icon-192-maskable.png');
+  await sharp(outBuf, { raw: { width: 512, height: 512, channels: 3 } })
+    .resize(192, 192, { kernel: sharp.kernel.nearest })
+    .png({ compressionLevel: 9, palette: true, quality: 100, effort: 10 })
+    .toFile(maskable192Path);
+  const m192Stat = await fs.stat(maskable192Path);
+  console.log(`[OK] ${'icons/icon-192-maskable.png'.padEnd(40)} 192x192 (clean safe-zone) -> ${(m192Stat.size / 1024).toFixed(1)} KB`);
+}
+
+/**
+ * Construye una hoja 1x4 limpia para Psicologa UPB combinando su pose real corriendo de espalda
+ * (Valentina_Personaje_Psicologa_corriendo.jpg celda 1,0), pose neutra (Valentina_Personaje_Psicologa.jpg celda 1,0),
+ * zancada reflejada horizontalmente y salto elevado.
+ */
+async function buildPsicologaRunSheet(cellSize = 128) {
+  const { data: runRaw, info: runInfo } = await sharp(
+    path.join(SRC_DIR, 'Valentina_Personaje_Psicologa_corriendo.jpg'),
+  )
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  removeBackgroundFloodFill(runRaw, runInfo.width, runInfo.height, { peelPasses: 3 });
+  removeTinySpecks(runRaw, runInfo.width, runInfo.height, 45);
+  const runBoxes = detectGridBoxes(runRaw, runInfo.width, runInfo.height, 2, 2, 10, 60);
+  const runBackBox = runBoxes.find((b) => b.col === 1 && b.row === 0);
+
+  const { data: idleRaw, info: idleInfo } = await sharp(
+    path.join(SRC_DIR, 'Valentina_Personaje_Psicologa.jpg'),
+  )
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  removeBackgroundFloodFill(idleRaw, idleInfo.width, idleInfo.height, { peelPasses: 3 });
+  removeTinySpecks(idleRaw, idleInfo.width, idleInfo.height, 45);
+  const idleBoxes = detectGridBoxes(idleRaw, idleInfo.width, idleInfo.height, 2, 2, 10, 60);
+  const idleBackBox = idleBoxes.find((b) => b.col === 1 && b.row === 0);
+
+  const padding = 6;
+  const usable = cellSize - padding * 2;
+  const maxDim = Math.max(runBackBox.w, runBackBox.h, idleBackBox.w, idleBackBox.h);
+  const scale = usable / maxDim;
+
+  const runCrop = cropRgba(runRaw, runInfo.width, runBackBox);
+  const idleCrop = cropRgba(idleRaw, idleInfo.width, idleBackBox);
+
+  const runResized = await resizeHardAlpha(
+    runCrop,
+    runBackBox.w,
+    runBackBox.h,
+    Math.round(runBackBox.w * scale),
+    Math.round(runBackBox.h * scale),
+  );
+  const idleResized = await resizeHardAlpha(
+    idleCrop,
+    idleBackBox.w,
+    idleBackBox.h,
+    Math.round(idleBackBox.w * scale),
+    Math.round(idleBackBox.h * scale),
+  );
+
+  // Espejar horizontalmente runResized para el paso opuesto (pierna contraria!)
+  const flipped = Buffer.alloc(runResized.data.length);
+  for (let y = 0; y < runResized.height; y++) {
+    for (let x = 0; x < runResized.width; x++) {
+      const si = (y * runResized.width + x) * 4;
+      const di = (y * runResized.width + (runResized.width - 1 - x)) * 4;
+      flipped[di] = runResized.data[si];
+      flipped[di + 1] = runResized.data[si + 1];
+      flipped[di + 2] = runResized.data[si + 2];
+      flipped[di + 3] = runResized.data[si + 3];
+    }
+  }
+
+  const sheetW = cellSize * 4;
+  const sheetH = cellSize;
+  const sheet = Buffer.alloc(sheetW * sheetH * 4);
+
+  const place = (frameIdx, buf, w, h, liftY = 0) => {
+    const dx = frameIdx * cellSize + Math.round((cellSize - w) / 2);
+    const dy = cellSize - padding - h - liftY;
+    blitIntoSheet(sheet, sheetW, buf, w, h, dx, dy);
+  };
+
+  place(0, runResized.data, runResized.width, runResized.height, 1);
+  place(1, idleResized.data, idleResized.width, idleResized.height, 0);
+  place(2, flipped, runResized.width, runResized.height, 1);
+  place(3, runResized.data, runResized.width, runResized.height, 10);
+
+  const outPath = path.join(OUT_DIR, 'sprites', 'valentina_psicologa_run_jump.png');
+  await sharp(sheet, { raw: { width: sheetW, height: sheetH, channels: 4 } })
+    .png({ compressionLevel: 9, palette: true, quality: 100, effort: 10 })
+    .toFile(outPath);
+  const stat = await fs.stat(outPath);
+  console.log(
+    `[OK] ${'sprites/valentina_psicologa_run_jump.png'.padEnd(40)} ${sheetW}x${sheetH} (real back run 1x4) -> ${(stat.size / 1024).toFixed(1)} KB`,
+  );
 }
 
 async function main() {
-  console.log('=== SubwayLoki Pixel-Perfect Asset Pipeline ===\n');
+  console.log('=== SubwayLoki Pixel-Perfect Asset Pipeline v2 ===\n');
 
   const atlas = {};
 
@@ -1065,6 +1162,38 @@ async function main() {
     stripSpecks: true,
   });
 
+  atlas.valentinaJeansRunJump = await processSpriteSheet({
+    srcFile: 'Valentina_Personaje_Jeans_Corriendo.jpg',
+    outRelPath: 'sprites/valentina_jeans_run_jump.png',
+    cols: 4,
+    rows: 1,
+    cellSize: 128,
+    padding: 4,
+    rowGap: 25,
+    colGap: 40,
+    align: 'bottom',
+    uniformScale: true,
+    preserveJumpOffset: true,
+    stripSpecks: true,
+  });
+
+  atlas.valentinaCumpleRunJump = await processSpriteSheet({
+    srcFile: 'Valentina_Personaje_Cumpleañera_Saltando.jpg',
+    outRelPath: 'sprites/valentina_cumple_run_jump.png',
+    cols: 4,
+    rows: 1,
+    cellSize: 128,
+    padding: 4,
+    rowGap: 25,
+    colGap: 40,
+    align: 'bottom',
+    uniformScale: true,
+    preserveJumpOffset: true,
+    stripSpecks: true,
+  });
+
+  await buildPsicologaRunSheet(128);
+
   atlas.lokiRunJump = await processSpriteSheet({
     srcFile: 'Loki_Personaje_Corriendo_saltando.jpg',
     outRelPath: 'sprites/loki_run_jump.png',
@@ -1072,11 +1201,25 @@ async function main() {
     rows: 1,
     cellSize: 128,
     padding: 6,
-    rowGap: 30,
-    colGap: 40,
+    rowGap: 25,
+    colGap: 35,
     align: 'bottom',
     uniformScale: true,
     preserveJumpOffset: true,
+  });
+
+  atlas.lokiActions = await processSpriteSheet({
+    srcFile: 'Loki_Personaje_Corriendo_saltandoV2.jpg',
+    outRelPath: 'sprites/loki_actions.png',
+    cols: 4,
+    rows: 1,
+    cellSize: 128,
+    padding: 6,
+    rowGap: 25,
+    colGap: 35,
+    align: 'bottom',
+    uniformScale: true,
+    stripSpecks: true,
   });
 
   atlas.valentinaBase = await processSpriteSheet({
@@ -1087,7 +1230,7 @@ async function main() {
     cellSize: 128,
     padding: 6,
     rowGap: 10,
-    colGap: 80,
+    colGap: 60,
     align: 'bottom',
     uniformScale: true,
   });
@@ -1100,7 +1243,7 @@ async function main() {
     cellSize: 128,
     padding: 6,
     rowGap: 10,
-    colGap: 80,
+    colGap: 60,
     align: 'bottom',
     uniformScale: true,
   });
@@ -1113,15 +1256,25 @@ async function main() {
     cellSize: 128,
     padding: 6,
     rowGap: 10,
-    colGap: 80,
+    colGap: 60,
     align: 'bottom',
     uniformScale: true,
     stripSpecks: true,
   });
 
-  // Sintetizar hojas 1x4 de carrera/salto para outfits Jeans y Psicologa
-  await synthesizeOutfitRunSheet('sprites/valentina_jeans.png', 'sprites/valentina_jeans_run_jump.png', 128);
-  await synthesizeOutfitRunSheet('sprites/valentina_psicologa.png', 'sprites/valentina_psicologa_run_jump.png', 128);
+  atlas.valentinaCumple = await processSpriteSheet({
+    srcFile: 'Valentina_Personaje_Cumpleañerajpg.jpg',
+    outRelPath: 'sprites/valentina_cumple.png',
+    cols: 2,
+    rows: 2,
+    cellSize: 128,
+    padding: 6,
+    rowGap: 10,
+    colGap: 60,
+    align: 'bottom',
+    uniformScale: true,
+    stripSpecks: true,
+  });
 
   atlas.lokiTurnaround = await processSpriteSheet({
     srcFile: 'Loki_Personaje.jpg',
@@ -1131,12 +1284,155 @@ async function main() {
     cellSize: 128,
     padding: 8,
     rowGap: 20,
-    colGap: 80,
+    colGap: 60,
     align: 'bottom',
     uniformScale: true,
   });
 
-  // Obstaculos y coleccionables: huecos interiores en banca (1,0), valla (3,0) y globos (3,1)
+  // Hojas reales de Loki y Valentina (4 outfits x frente y espalda) vistiendo cada accesorio (4x3, escala uniforme y pies alineados!)
+  atlas.lokiWearing = await processSpriteSheet({
+    srcFile: 'Loki_Con_accesorios.jpg',
+    outRelPath: 'sprites/loki_wearing.png',
+    cols: 4,
+    rows: 3,
+    cellSize: 128,
+    padding: 6,
+    rowGap: 20,
+    colGap: 50,
+    align: 'bottom',
+    uniformScale: true,
+    stripSpecks: true,
+  });
+
+  atlas.lokiWearingBack = await processSpriteSheet({
+    srcFile: 'Loki_Con_accesorios_espalda.jpg',
+    outRelPath: 'sprites/loki_wearing_back.png',
+    cols: 4,
+    rows: 3,
+    cellSize: 128,
+    padding: 6,
+    rowGap: 20,
+    colGap: 50,
+    align: 'bottom',
+    uniformScale: true,
+    stripSpecks: true,
+  });
+
+  atlas.valentinaWearing = await processSpriteSheet({
+    srcFile: 'Valentina_Con_accesorios.jpg',
+    outRelPath: 'sprites/valentina_wearing.png',
+    cols: 4,
+    rows: 3,
+    cellSize: 128,
+    padding: 4,
+    rowGap: 20,
+    colGap: 60,
+    align: 'bottom',
+    uniformScale: true,
+    stripSpecks: true,
+  });
+
+  atlas.valentinaWearingBack = await processSpriteSheet({
+    srcFile: 'Valentina_Con_accesorios_espalda.jpg',
+    outRelPath: 'sprites/valentina_wearing_back.png',
+    cols: 4,
+    rows: 3,
+    cellSize: 128,
+    padding: 4,
+    rowGap: 20,
+    colGap: 60,
+    align: 'bottom',
+    uniformScale: true,
+    stripSpecks: true,
+  });
+
+  atlas.valentinaJeansWearing = await processSpriteSheet({
+    srcFile: 'Valentina_Con_accesorios_jean.jpg',
+    outRelPath: 'sprites/valentina_jeans_wearing.png',
+    cols: 4,
+    rows: 3,
+    cellSize: 128,
+    padding: 4,
+    rowGap: 20,
+    colGap: 60,
+    align: 'bottom',
+    uniformScale: true,
+    stripSpecks: true,
+  });
+
+  atlas.valentinaJeansWearingBack = await processSpriteSheet({
+    srcFile: 'Valentina_Con_accesorios_jean_espalda.jpg',
+    outRelPath: 'sprites/valentina_jeans_wearing_back.png',
+    cols: 4,
+    rows: 3,
+    cellSize: 128,
+    padding: 4,
+    rowGap: 20,
+    colGap: 60,
+    align: 'bottom',
+    uniformScale: true,
+    stripSpecks: true,
+  });
+
+  atlas.valentinaPsicologaWearing = await processSpriteSheet({
+    srcFile: 'Valentina_Con_accesorios_psicologa.jpg',
+    outRelPath: 'sprites/valentina_psicologa_wearing.png',
+    cols: 4,
+    rows: 3,
+    cellSize: 128,
+    padding: 4,
+    rowGap: 20,
+    colGap: 60,
+    align: 'bottom',
+    uniformScale: true,
+    stripSpecks: true,
+    interiorHoleCells: 'all',
+    minHolePixels: 8,
+  });
+
+  atlas.valentinaPsicologaWearingBack = await processSpriteSheet({
+    srcFile: 'Valentina_Con_accesorios_psicologa_espalda.jpg',
+    outRelPath: 'sprites/valentina_psicologa_wearing_back.png',
+    cols: 4,
+    rows: 3,
+    cellSize: 128,
+    padding: 4,
+    rowGap: 20,
+    colGap: 60,
+    align: 'bottom',
+    uniformScale: true,
+    stripSpecks: true,
+  });
+
+  atlas.valentinaCumpleWearing = await processSpriteSheet({
+    srcFile: 'Valentina_Personaje_Cumpleañera_con_accesorios.jpg',
+    outRelPath: 'sprites/valentina_cumple_wearing.png',
+    cols: 4,
+    rows: 3,
+    cellSize: 128,
+    padding: 4,
+    rowGap: 20,
+    colGap: 60,
+    align: 'bottom',
+    uniformScale: true,
+    stripSpecks: true,
+  });
+
+  atlas.valentinaCumpleWearingBack = await processSpriteSheet({
+    srcFile: 'Valentina_Personaje_Cumpleañera_con_accesorios_espalda.jpg',
+    outRelPath: 'sprites/valentina_cumple_wearing_back.png',
+    cols: 4,
+    rows: 3,
+    cellSize: 128,
+    padding: 4,
+    rowGap: 20,
+    colGap: 60,
+    align: 'bottom',
+    uniformScale: true,
+    stripSpecks: true,
+  });
+
+  // Obstaculos y coleccionables originales (4x2)
   atlas.obstacles = await processSpriteSheet({
     srcFile: 'SubwayLoki_Obstaculos.jpg',
     outRelPath: 'obstacles/obstacles_collectibles.png',
@@ -1151,7 +1447,23 @@ async function main() {
     interiorHoleCells: ['1,0', '3,0', { key: '3,1', minHolePixels: 80 }],
   });
 
-  // Accesorios Loki: huecos en los cuellos de las 4 panoletas, 4 collares y arnes (en confeti solo el hueco del cuello arriba)
+  // Nuevos obstaculos y potenciadores (4x2): caneca, valla low-bit, jardinera, bolardo / cupcake, estrella, tenis alados, escudo burbuja
+  atlas.obstaclesExtra = await processSpriteSheet({
+    srcFile: 'Obstaculos_Potenciadores.jpg',
+    outRelPath: 'obstacles/obstacles_extra.png',
+    cols: 4,
+    rows: 2,
+    cellSize: 128,
+    padding: 6,
+    rowGap: 25,
+    colGap: 50,
+    align: 'bottom-per-row0',
+    uniformScale: false,
+    interiorHoleCells: ['1,0'],
+  });
+
+  // Nuevos accesorios de Loki (bajos bits, escala UNIFORME para proporcion pixel-perfect!)
+  // Hueco en cuello de 4 panoletas (fila 0) y 4 collares (fila 1; en 1,1 proteger huesito blanco con maxYRatio 0.56)
   atlas.lokiAccessories = await processSpriteSheet({
     srcFile: 'Accesorios_Loki.jpg',
     outRelPath: 'items/loki_accessories.png',
@@ -1159,24 +1471,23 @@ async function main() {
     rows: 3,
     cellSize: 96,
     padding: 6,
-    rowGap: 30,
-    colGap: 60,
+    rowGap: 25,
+    colGap: 50,
     align: 'center',
-    uniformScale: false,
+    uniformScale: true,
     interiorHoleCells: [
-      { key: '0,0', maxYRatio: 0.48 },
-      { key: '1,0', maxYRatio: 0.48 },
-      { key: '2,0', maxYRatio: 0.48 },
-      { key: '3,0', maxYRatio: 0.44 },
-      '0,1',
-      '1,1',
+      { key: '0,0', maxYRatio: 0.46 },
+      { key: '1,0', maxYRatio: 0.46 },
+      { key: '2,0', maxYRatio: 0.46 },
+      { key: '3,0', maxYRatio: 0.46 },
+      { key: '0,1', maxYRatio: 0.62 },
+      { key: '1,1', maxYRatio: 0.55 },
       '2,1',
-      '3,1',
-      '0,2',
+      { key: '3,1', maxYRatio: 0.78, minHolePixels: 12 },
     ],
   });
 
-  // Accesorios Valentina: huecos interiores en bolso (1,2) y pulsera (3,2), protegiendo lentes de gafas (0,1)
+  // Nuevos accesorios de Valentina (bajos bits, escala UNIFORME para proporcion pixel-perfect!)
   atlas.valentinaAccessories = await processSpriteSheet({
     srcFile: 'Accesorios_Valentina.jpg',
     outRelPath: 'items/valentina_accessories.png',
@@ -1184,11 +1495,11 @@ async function main() {
     rows: 3,
     cellSize: 96,
     padding: 6,
-    rowGap: 30,
-    colGap: 80,
+    rowGap: 25,
+    colGap: 60,
     align: 'center',
-    uniformScale: false,
-    interiorHoleCells: ['1,2', '3,2'],
+    uniformScale: true,
+    interiorHoleCells: [],
   });
 
   await processLogo();
@@ -1196,7 +1507,7 @@ async function main() {
   await processHomeAndGameOverScreens();
   await optimizePwaIcons();
 
-  // Escribir src/data/spriteAtlas.ts con las metricas exactas
+  // Escribir src/data/spriteAtlas.ts con las metricas exactas de todas las hojas
   const atlasTs = `/**
  * Metadatos generados automaticamente por scripts/process-assets.mjs.
  * Contiene las dimensiones reales de cada spritesheet y los centros exactos de carril del escenario.
@@ -1208,12 +1519,26 @@ export const SPRITE_SHEETS = {
   valentinaRunJump: { path: 'assets/sprites/valentina_run_jump.png', cols: 4, rows: 1, cellSize: 128 },
   valentinaJeansRunJump: { path: 'assets/sprites/valentina_jeans_run_jump.png', cols: 4, rows: 1, cellSize: 128 },
   valentinaPsicologaRunJump: { path: 'assets/sprites/valentina_psicologa_run_jump.png', cols: 4, rows: 1, cellSize: 128 },
+  valentinaCumpleRunJump: { path: 'assets/sprites/valentina_cumple_run_jump.png', cols: 4, rows: 1, cellSize: 128 },
   lokiRunJump: { path: 'assets/sprites/loki_run_jump.png', cols: 4, rows: 1, cellSize: 128 },
+  lokiActions: { path: 'assets/sprites/loki_actions.png', cols: 4, rows: 1, cellSize: 128 },
   valentinaBase: { path: 'assets/sprites/valentina_base.png', cols: 2, rows: 2, cellSize: 128 },
   valentinaJeans: { path: 'assets/sprites/valentina_jeans.png', cols: 2, rows: 2, cellSize: 128 },
   valentinaPsicologa: { path: 'assets/sprites/valentina_psicologa.png', cols: 2, rows: 2, cellSize: 128 },
+  valentinaCumple: { path: 'assets/sprites/valentina_cumple.png', cols: 2, rows: 2, cellSize: 128 },
   lokiTurnaround: { path: 'assets/sprites/loki_turnaround.png', cols: 2, rows: 2, cellSize: 128 },
+  lokiWearing: { path: 'assets/sprites/loki_wearing.png', cols: 4, rows: 3, cellSize: 128 },
+  lokiWearingBack: { path: 'assets/sprites/loki_wearing_back.png', cols: 4, rows: 3, cellSize: 128 },
+  valentinaWearing: { path: 'assets/sprites/valentina_wearing.png', cols: 4, rows: 3, cellSize: 128 },
+  valentinaWearingBack: { path: 'assets/sprites/valentina_wearing_back.png', cols: 4, rows: 3, cellSize: 128 },
+  valentinaJeansWearing: { path: 'assets/sprites/valentina_jeans_wearing.png', cols: 4, rows: 3, cellSize: 128 },
+  valentinaJeansWearingBack: { path: 'assets/sprites/valentina_jeans_wearing_back.png', cols: 4, rows: 3, cellSize: 128 },
+  valentinaPsicologaWearing: { path: 'assets/sprites/valentina_psicologa_wearing.png', cols: 4, rows: 3, cellSize: 128 },
+  valentinaPsicologaWearingBack: { path: 'assets/sprites/valentina_psicologa_wearing_back.png', cols: 4, rows: 3, cellSize: 128 },
+  valentinaCumpleWearing: { path: 'assets/sprites/valentina_cumple_wearing.png', cols: 4, rows: 3, cellSize: 128 },
+  valentinaCumpleWearingBack: { path: 'assets/sprites/valentina_cumple_wearing_back.png', cols: 4, rows: 3, cellSize: 128 },
   obstacles: { path: 'assets/obstacles/obstacles_collectibles.png', cols: 4, rows: 2, cellSize: 128 },
+  obstaclesExtra: { path: 'assets/obstacles/obstacles_extra.png', cols: 4, rows: 2, cellSize: 128 },
   lokiAccessories: { path: 'assets/items/loki_accessories.png', cols: 4, rows: 3, cellSize: 96 },
   valentinaAccessories: { path: 'assets/items/valentina_accessories.png', cols: 4, rows: 3, cellSize: 96 },
 } as const;
@@ -1226,14 +1551,21 @@ export const STATIC_ASSETS = {
 } as const;
 
 export const OBSTACLE_CELLS = {
-  cone: { col: 0, row: 0 },
-  bench: { col: 1, row: 0 },
-  puddle: { col: 2, row: 0 },
-  barrier: { col: 3, row: 0 },
-  coin: { col: 0, row: 1 },
-  bone: { col: 1, row: 1 },
-  magnet: { col: 2, row: 1 },
-  balloon: { col: 3, row: 1 },
+  cone: { sheet: 'obstacles' as const, col: 0, row: 0 },
+  bench: { sheet: 'obstacles' as const, col: 1, row: 0 },
+  puddle: { sheet: 'obstacles' as const, col: 2, row: 0 },
+  barrier: { sheet: 'obstaclesExtra' as const, col: 1, row: 0 },
+  trashcan: { sheet: 'obstaclesExtra' as const, col: 0, row: 0 },
+  planter: { sheet: 'obstaclesExtra' as const, col: 2, row: 0 },
+  bollard: { sheet: 'obstaclesExtra' as const, col: 3, row: 0 },
+  coin: { sheet: 'obstacles' as const, col: 0, row: 1 },
+  bone: { sheet: 'obstacles' as const, col: 1, row: 1 },
+  magnet: { sheet: 'obstacles' as const, col: 2, row: 1 },
+  balloon: { sheet: 'obstacles' as const, col: 3, row: 1 },
+  cupcake: { sheet: 'obstaclesExtra' as const, col: 0, row: 1 },
+  star: { sheet: 'obstaclesExtra' as const, col: 1, row: 1 },
+  wings: { sheet: 'obstaclesExtra' as const, col: 2, row: 1 },
+  shield: { sheet: 'obstaclesExtra' as const, col: 3, row: 1 },
 } as const;
 `;
   await fs.writeFile(path.join(ROOT, 'src', 'data', 'spriteAtlas.ts'), atlasTs, 'utf8');

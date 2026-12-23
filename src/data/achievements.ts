@@ -135,8 +135,8 @@ export const ACHIEVEMENTS: AchievementDefinition[] = [
   {
     id: 'ach_outfits_3',
     title: 'Closet Completo',
-    description: 'Desbloquea los 3 outfits de Valentina.',
-    target: 3,
+    description: 'Desbloquea los 4 outfits de Valentina.',
+    target: 4,
     rewardCoins: 200,
     getValue: (s) => s.unlockedSkins.length,
   },
