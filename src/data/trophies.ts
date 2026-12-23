@@ -1,0 +1,151 @@
+export interface LeagueDefinition {
+  id: string;
+  name: string;
+  minTrophies: number;
+  color: string;
+  badgeText: string;
+}
+
+export type TrophyRewardType = 'coins' | 'accessory' | 'letter';
+
+export interface TrophyMilestone {
+  id: string;
+  requiredTrophies: number;
+  title: string;
+  rewardType: TrophyRewardType;
+  rewardAmount?: number;
+  rewardItemId?: string;
+  rewardLabel: string;
+}
+
+export const LEAGUES: LeagueDefinition[] = [
+  { id: 'novata', name: 'Novata', minTrophies: 0, color: '#9ca3af', badgeText: 'NV' },
+  { id: 'paseadora', name: 'Paseadora', minTrophies: 100, color: '#58b847', badgeText: 'PS' },
+  { id: 'cabecera', name: 'Sprinter de Cabecera', minTrophies: 250, color: '#19c3fb', badgeText: 'SC' },
+  { id: 'parque', name: 'Reina del Parque', minTrophies: 450, color: '#ff8c24', badgeText: 'RP' },
+  { id: 'bucaramanga', name: 'Leyenda de Bucaramanga', minTrophies: 700, color: '#ff6996', badgeText: 'LB' },
+  { id: 'reina_loki', name: 'Reina de Loki', minTrophies: 1000, color: '#ffca3a', badgeText: 'RL' },
+];
+
+export const TROPHY_MILESTONES: TrophyMilestone[] = [
+  {
+    id: 'tr_25',
+    requiredTrophies: 25,
+    title: 'Primer Paseo',
+    rewardType: 'coins',
+    rewardAmount: 60,
+    rewardLabel: '+60 Huellitas',
+  },
+  {
+    id: 'tr_60',
+    requiredTrophies: 60,
+    title: 'Sobre Inicial',
+    rewardType: 'letter',
+    rewardItemId: 'letter_cumple_1',
+    rewardLabel: 'Carta #1: ¡Feliz Cumple!',
+  },
+  {
+    id: 'tr_100',
+    requiredTrophies: 100,
+    title: 'Liga Paseadora',
+    rewardType: 'accessory',
+    rewardItemId: 'loki_bandana_confetti',
+    rewardLabel: 'Pañoleta Cumple (Loki)',
+  },
+  {
+    id: 'tr_175',
+    requiredTrophies: 175,
+    title: 'Bono de Energía',
+    rewardType: 'coins',
+    rewardAmount: 120,
+    rewardLabel: '+120 Huellitas',
+  },
+  {
+    id: 'tr_250',
+    requiredTrophies: 250,
+    title: 'Sprinter Cabecera',
+    rewardType: 'letter',
+    rewardItemId: 'letter_cafe_2',
+    rewardLabel: 'Vale #2: Café y Postre',
+  },
+  {
+    id: 'tr_350',
+    requiredTrophies: 350,
+    title: 'Cofre Bonito',
+    rewardType: 'coins',
+    rewardAmount: 180,
+    rewardLabel: '+180 Huellitas',
+  },
+  {
+    id: 'tr_450',
+    requiredTrophies: 450,
+    title: 'Reina del Parque',
+    rewardType: 'accessory',
+    rewardItemId: 'val_headphones_pink',
+    rewardLabel: 'Audífonos Rosas (Val)',
+  },
+  {
+    id: 'tr_575',
+    requiredTrophies: 575,
+    title: 'Sobre de Cine',
+    rewardType: 'letter',
+    rewardItemId: 'letter_pelis_3',
+    rewardLabel: 'Vale #3: Tarde de Pelis',
+  },
+  {
+    id: 'tr_700',
+    requiredTrophies: 700,
+    title: 'Leyenda Urbana',
+    rewardType: 'accessory',
+    rewardItemId: 'loki_crown',
+    rewardLabel: 'Corona Real (Loki)',
+  },
+  {
+    id: 'tr_850',
+    requiredTrophies: 850,
+    title: 'Sobre VIP Loki',
+    rewardType: 'letter',
+    rewardItemId: 'letter_paseo_4',
+    rewardLabel: 'Vale #4: Paseo VIP',
+  },
+  {
+    id: 'tr_1000',
+    requiredTrophies: 1000,
+    title: 'Reina de Loki',
+    rewardType: 'accessory',
+    rewardItemId: 'val_crown',
+    rewardLabel: 'Corona Reina (Val)',
+  },
+  {
+    id: 'tr_1250',
+    requiredTrophies: 1250,
+    title: 'Sobre Dorado',
+    rewardType: 'letter',
+    rewardItemId: 'letter_comodin_6',
+    rewardLabel: 'Vale #6: Comodín Dorado',
+  },
+];
+
+export function getLeagueForTrophies(trophies: number): LeagueDefinition {
+  let current = LEAGUES[0];
+  for (const league of LEAGUES) {
+    if (trophies >= league.minTrophies) current = league;
+  }
+  return current;
+}
+
+export function getNextLeague(trophies: number): LeagueDefinition | null {
+  for (const league of LEAGUES) {
+    if (trophies < league.minTrophies) return league;
+  }
+  return null;
+}
+
+export function getNextUnclaimedMilestone(trophies: number, claimedIds: string[]): TrophyMilestone | null {
+  for (const m of TROPHY_MILESTONES) {
+    if (!claimedIds.includes(m.id) && trophies < m.requiredTrophies) {
+      return m;
+    }
+  }
+  return null;
+}

@@ -1,0 +1,293 @@
+@import "tailwindcss";
+
+:root {
+  --ink: #24192e;
+  --bg-deep: #1b1630;
+  --sky-blue: #3c5eab;
+  --cream: #fff6e0;
+  --cream-dark: #f2dfb8;
+  --gold: #ffca3a;
+  --orange: #ff8c24;
+  --coral: #ff595e;
+  --cyan: #19c3fb;
+  --green: #58b847;
+  --pink: #ff6996;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100dvh;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background-color: var(--bg-deep);
+  color: var(--cream);
+  overscroll-behavior: none;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  font-family: 'Silkscreen', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+/* Permitir seleccion y pegado en inputs/textareas en iOS Safari (respaldo JSON) */
+input,
+textarea {
+  -webkit-user-select: text;
+  user-select: text;
+  touch-action: auto;
+}
+
+.font-pixel-title {
+  font-family: 'Press Start 2P', 'Silkscreen', ui-monospace, monospace;
+}
+
+.font-pixel {
+  font-family: 'Silkscreen', ui-monospace, monospace;
+}
+
+.app-viewport {
+  position: relative;
+  width: 100%;
+  height: 100dvh;
+  max-width: 480px;
+  margin: 0 auto;
+  overflow: hidden;
+  background-color: var(--bg-deep);
+  box-shadow: 0 0 0 3px var(--ink), 0 18px 48px rgba(0, 0, 0, 0.55);
+}
+
+.safe-top {
+  padding-top: calc(10px + var(--safe-top));
+}
+
+.safe-bottom {
+  padding-bottom: calc(10px + var(--safe-bottom));
+}
+
+.pixelated {
+  image-rendering: -moz-crisp-edges;
+  image-rendering: -webkit-crisp-edges;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+/* Scroll interno suave sin barra gruesa naranja en moviles */
+.pixel-scroll {
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.pixel-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+/* Panel 16-bit estilo consola portatil con contorno morado-oscuro exacto (#24192e) */
+.pixel-panel {
+  background-color: #fff6e0;
+  color: #24192e;
+  border: 3px solid #24192e;
+  box-shadow:
+    inset 0 3px 0 #ffffff,
+    inset 0 -3px 0 #e6cc9a,
+    0 4px 0 #24192e;
+}
+
+.pixel-panel-dark {
+  background-color: #2a2042;
+  color: #fff6e0;
+  border: 3px solid #24192e;
+  box-shadow:
+    inset 0 2px 0 #47376c,
+    inset 0 -3px 0 #1b142d,
+    0 4px 0 #24192e;
+}
+
+.pixel-pill {
+  background-color: #24192e;
+  color: #fff6e0;
+  border: 2px solid #24192e;
+  box-shadow:
+    inset 0 2px 0 #423057,
+    0 3px 0 rgba(18, 11, 27, 0.75);
+}
+
+/* Bisel especular 16-bit para barras de progreso */
+.pixel-bar-fill {
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.45);
+}
+
+/* Marco pergamino doble 16-bit para cartas de cumpleanos */
+.pixel-letter-paper {
+  background-color: #fffaf0;
+  border: 3px solid #24192e;
+  box-shadow:
+    inset 0 0 0 3px #fffaf0,
+    inset 0 0 0 5px #d9b882;
+}
+
+/* Botones biselados 16-bit presionables */
+.pixel-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 3px solid #24192e;
+  font-family: 'Silkscreen', ui-monospace, monospace;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  transition: transform 60ms steps(2), box-shadow 60ms steps(2);
+  box-shadow:
+    inset 0 3px 0 rgba(255, 255, 255, 0.45),
+    inset 0 -4px 0 rgba(36, 25, 46, 0.25),
+    0 4px 0 #24192e;
+}
+
+.pixel-btn:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.3),
+    inset 0 -2px 0 rgba(36, 25, 46, 0.25),
+    0 1px 0 #24192e;
+}
+
+.pixel-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.pixel-btn-gold {
+  background-color: #ffca3a;
+  color: #24192e;
+}
+
+.pixel-btn-orange {
+  background-color: #ff8c24;
+  color: #fff8e7;
+  text-shadow: 0 1px 0 #24192e;
+}
+
+.pixel-btn-green {
+  background-color: #58b847;
+  color: #fff8e7;
+  text-shadow: 0 1px 0 #24192e;
+}
+
+.pixel-btn-cyan {
+  background-color: #19c3fb;
+  color: #24192e;
+}
+
+.pixel-btn-pink {
+  background-color: #ff6996;
+  color: #fff8e7;
+  text-shadow: 0 1px 0 #24192e;
+}
+
+.pixel-btn-cream {
+  background-color: #fff6e0;
+  color: #24192e;
+}
+
+.pixel-btn-dark {
+  background-color: #362856;
+  color: #fff6e0;
+  text-shadow: 0 1px 0 #24192e;
+}
+
+.pixel-text-shadow {
+  text-shadow:
+    2px 0 0 #24192e,
+    -2px 0 0 #24192e,
+    0 2px 0 #24192e,
+    0 -2px 0 #24192e,
+    0 4px 0 #24192e;
+}
+
+/* Animaciones vivas 16-bit */
+@keyframes pixel-float {
+  0%, 100% {
+    transform: translateY(0px) rotate(-1deg);
+  }
+  50% {
+    transform: translateY(-7px) rotate(1deg);
+  }
+}
+
+@keyframes pixel-pulse-cta {
+  0%, 100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.03);
+  }
+}
+
+@keyframes pixel-bg-sway {
+  0%, 100% {
+    transform: scale(1.02) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: scale(1.035) translate3d(-2px, -3px, 0);
+  }
+}
+
+@keyframes toast-slide-in {
+  0% {
+    transform: translateY(-120%);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes envelope-pop {
+  0% {
+    transform: scale(0.86) translateY(14px);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1) translateY(0);
+    opacity: 1;
+  }
+}
+
+.animate-pixel-float {
+  animation: pixel-float 2.4s ease-in-out infinite;
+}
+
+.animate-pixel-cta {
+  animation: pixel-pulse-cta 1.35s ease-in-out infinite;
+}
+
+.animate-pixel-sway {
+  animation: pixel-bg-sway 9s ease-in-out infinite;
+}
+
+.animate-toast-in {
+  animation: toast-slide-in 220ms steps(6) forwards;
+}
+
+.animate-envelope-pop {
+  animation: envelope-pop 200ms steps(5) forwards;
+}

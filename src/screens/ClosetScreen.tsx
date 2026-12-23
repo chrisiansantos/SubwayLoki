@@ -1,0 +1,228 @@
+import { useState } from 'react';
+import { CharacterPreview } from '../components/CharacterPreview';
+import { PixelButton } from '../components/PixelButton';
+import { BackPixelIcon, CheckPixelIcon, LockPixelIcon, TrophyPixelIcon } from '../components/PixelIcons';
+import { SpriteCell } from '../components/SpriteCell';
+import { ACCESSORIES, type AccessoryDefinition, type AccessoryOwner } from '../data/accessories';
+import { SKINS, type SkinDefinition } from '../data/skins';
+import { OBSTACLE_CELLS } from '../data/spriteAtlas';
+import type { SaveDataV1 } from '../services/storage';
+
+interface ClosetScreenProps {
+  save: SaveDataV1;
+  onBack: () => void;
+  onSelectSkin: (skin: SkinDefinition) => void;
+  onBuySkin: (skin: SkinDefinition) => void;
+  onToggleAccessory: (acc: AccessoryDefinition) => void;
+  onBuyAccessory: (acc: AccessoryDefinition) => void;
+}
+
+export function ClosetScreen({
+  save,
+  onBack,
+  onSelectSkin,
+  onBuySkin,
+  onToggleAccessory,
+  onBuyAccessory,
+}: ClosetScreenProps) {
+  const [owner, setOwner] = useState<AccessoryOwner>('valentina');
+  const [previewMode, setPreviewMode] = useState<'front' | 'run'>('front');
+
+  const ownerAccessories = ACCESSORIES.filter((a) => a.owner === owner);
+  const currentSlots = owner === 'valentina' ? save.equippedValentinaSlots : save.equippedLokiSlots;
+
+  return (
+    <section className="flex h-full w-full flex-col bg-[#1b1630]">
+      {/* Encabezado */}
+      <header className="safe-top flex items-center justify-between border-b-[3px] border-[#24192e] bg-[#2a2042] px-3 pb-2.5">
+        <PixelButton variant="cream" onClick={onBack} className="px-2.5 py-1.5 text-[11px]">
+          <BackPixelIcon size={14} />
+          <span>VOLVER</span>
+        </PixelButton>
+        <h1 className="font-pixel-title text-xs text-[#ffca3a]">ARMARIO</h1>
+        <div className="pixel-pill flex items-center gap-1.5 px-2.5 py-1">
+          <SpriteCell sheet="obstacles" col={OBSTACLE_CELLS.coin.col} row={OBSTACLE_CELLS.coin.row} size={18} />
+          <span className="text-xs font-bold text-[#ffca3a]">{save.coins}</span>
+        </div>
+      </header>
+
+      {/* Pestañas Valentina / Loki + Preview animado en vivo 1:1 */}
+      <div className="space-y-2 border-b-[3px] border-[#24192e] bg-[#24192e] px-3 py-2.5">
+        <div className="grid grid-cols-2 gap-2">
+          <PixelButton
+            label="VALENTINA"
+            variant={owner === 'valentina' ? 'pink' : 'dark'}
+            className="py-1.5 text-xs"
+            onClick={() => setOwner('valentina')}
+          />
+          <PixelButton
+            label="LOKI"
+            variant={owner === 'loki' ? 'orange' : 'dark'}
+            className="py-1.5 text-xs"
+            onClick={() => setOwner('loki')}
+          />
+        </div>
+
+        <div className="relative">
+          <CharacterPreview
+            owner={owner}
+            skinId={save.equippedSkinId}
+            slots={currentSlots}
+            mode={previewMode}
+          />
+          <div className="absolute left-2 top-2 border-2 border-[#24192e] bg-[#24192e]/90 px-2 py-0.5 text-[9px] font-bold text-[#ffca3a]">
+            EN VIVO
+          </div>
+          <div className="absolute right-2 top-2">
+            <PixelButton
+              label={previewMode === 'front' ? 'VER CORRIENDO' : 'VER DE FRENTE'}
+              variant="cyan"
+              className="px-2 py-1 text-[9px]"
+              onClick={() => setPreviewMode((m) => (m === 'front' ? 'run' : 'front'))}
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Lista scrollable de Outfits + Accesorios */}
+      <div className="pixel-scroll safe-bottom flex-1 space-y-4 p-3">
+        {/* Outfits de Valentina */}
+        {owner === 'valentina' && (
+          <div>
+            <h2 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[#ffca3a]">
+              OUTFITS DE VALENTINA (3)
+            </h2>
+            <div className="grid grid-cols-3 gap-2">
+              {SKINS.map((skin) => {
+                const unlocked = save.unlockedSkins.includes(skin.id);
+                const equipped = save.equippedSkinId === skin.id;
+                const needsTrophies = Boolean(skin.requiredTrophies && save.trophies < skin.requiredTrophies);
+                const canAfford = save.coins >= skin.unlockCostCoins && !needsTrophies;
+
+                return (
+                  <div
+                    key={skin.id}
+                    className={`flex flex-col items-center border-[3px] border-[#24192e] p-2 text-center ${
+                      equipped ? 'bg-[#ffca3a] text-[#24192e]' : 'bg-[#fff6e0] text-[#24192e]'
+                    }`}
+                  >
+                    <SpriteCell sheet={skin.turnaroundKey} col={0} row={0} size={54} />
+                    <p className="mt-1 flex min-h-[22px] items-center justify-center text-[8px] font-bold leading-[1.15]">
+                      {skin.name}
+                    </p>
+                    <div className="mt-1.5 w-full">
+                      {equipped ? (
+                        <div className="flex items-center justify-center gap-1 border-2 border-[#24192e] bg-[#58b847] py-1 text-[9px] font-bold text-[#fff6e0]">
+                          <CheckPixelIcon size={11} fillColor="#fff6e0" />
+                          <span>USANDO</span>
+                        </div>
+                      ) : unlocked ? (
+                        <PixelButton
+                          label="EQUIPAR"
+                          variant="cyan"
+                          className="w-full py-1 text-[9px]"
+                          onClick={() => onSelectSkin(skin)}
+                        />
+                      ) : needsTrophies ? (
+                        <div className="flex flex-col items-center border-2 border-[#24192e] bg-[#2a2042] py-0.5 text-[8px] leading-tight text-[#ffca3a]">
+                          <span className="flex items-center gap-0.5">
+                            <TrophyPixelIcon size={10} />
+                            <span>{skin.requiredTrophies}</span>
+                          </span>
+                          <span className="text-[#fff6e0]/75">+ {skin.unlockCostCoins}</span>
+                        </div>
+                      ) : (
+                        <PixelButton
+                          variant={canAfford ? 'orange' : 'dark'}
+                          disabled={!canAfford}
+                          className="w-full py-1 text-[9px]"
+                          onClick={() => onBuySkin(skin)}
+                        >
+                          <SpriteCell
+                            sheet="obstacles"
+                            col={OBSTACLE_CELLS.coin.col}
+                            row={OBSTACLE_CELLS.coin.row}
+                            size={12}
+                          />
+                          <span>{skin.unlockCostCoins}</span>
+                        </PixelButton>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Accesorios 4x3 reales */}
+        <div>
+          <h2 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[#19c3fb]">
+            ACCESORIOS DE {owner === 'valentina' ? 'VALENTINA' : 'LOKI'} ({ownerAccessories.length})
+          </h2>
+          <div className="grid grid-cols-3 gap-2">
+            {ownerAccessories.map((acc) => {
+              const unlocked = save.unlockedAccessories.includes(acc.id);
+              const equipped = currentSlots[acc.slot] === acc.id;
+              const isTrophyExclusive = acc.unlockSource === 'trophy' && !unlocked;
+              const canAfford = save.coins >= acc.costCoins;
+
+              return (
+                <div
+                  key={acc.id}
+                  className={`relative flex flex-col items-center border-[3px] border-[#24192e] p-2 text-center ${
+                    equipped ? 'bg-[#ffca3a] text-[#24192e]' : 'bg-[#fff6e0] text-[#24192e]'
+                  }`}
+                >
+                  <span className="mb-1 border border-[#24192e]/30 bg-[#f2dfb8] px-1.5 text-[8px] uppercase text-[#5c476b]">
+                    {acc.categoryLabel}
+                  </span>
+                  <SpriteCell
+                    sheet={owner === 'valentina' ? 'valentinaAccessories' : 'lokiAccessories'}
+                    col={acc.gridCol}
+                    row={acc.gridRow}
+                    size={48}
+                  />
+                  <p className="mt-1 flex min-h-[22px] items-center justify-center text-[8px] font-bold leading-[1.15]">
+                    {acc.name}
+                  </p>
+
+                  <div className="mt-1.5 w-full">
+                    {unlocked ? (
+                      <PixelButton
+                        label={equipped ? 'QUITAR' : 'USAR'}
+                        variant={equipped ? 'green' : 'cyan'}
+                        className="w-full py-1 text-[9px]"
+                        onClick={() => onToggleAccessory(acc)}
+                      />
+                    ) : isTrophyExclusive ? (
+                      <div className="flex items-center justify-center gap-1 border-2 border-[#24192e] bg-[#2a2042] py-1 text-[9px] text-[#ffca3a]">
+                        <LockPixelIcon size={11} />
+                        <span>{acc.requiredTrophies}</span>
+                      </div>
+                    ) : (
+                      <PixelButton
+                        variant={canAfford ? 'orange' : 'dark'}
+                        disabled={!canAfford}
+                        className="w-full py-1 text-[9px]"
+                        onClick={() => onBuyAccessory(acc)}
+                      >
+                        <SpriteCell
+                          sheet="obstacles"
+                          col={OBSTACLE_CELLS.coin.col}
+                          row={OBSTACLE_CELLS.coin.row}
+                          size={12}
+                        />
+                        <span>{acc.costCoins}</span>
+                      </PixelButton>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
