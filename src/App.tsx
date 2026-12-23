@@ -46,6 +46,7 @@ export function App() {
   const [loadingPct, setLoadingPct] = useState(0);
   const [ready, setReady] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadAttempt, setLoadAttempt] = useState(0);
 
   const [save, setSave] = useState<SaveDataV1>(() => loadSave());
   const [screen, setScreen] = useState<ScreenName>('home');
@@ -96,9 +97,10 @@ export function App() {
     audioManager.setSettings(save.settings.musicEnabled, save.settings.sfxEnabled);
   }, [save.settings.musicEnabled, save.settings.sfxEnabled]);
 
-  // Precarga de todos los sprites optimizados
+  // Precarga de todos los sprites optimizados (tolerante a fallos en accesorios secundarios)
   useEffect(() => {
     let mounted = true;
+    setLoadError(null);
     assetLoader
       .loadAll((loaded, total) => {
         if (mounted) setLoadingPct(Math.round((loaded / Math.max(1, total)) * 100));
@@ -115,7 +117,7 @@ export function App() {
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [loadAttempt]);
 
   // Desbloqueo global robusto de AudioContext (incluye touchend & click para iOS Safari standalone PWA)
   useEffect(() => {
@@ -462,7 +464,23 @@ export function App() {
           />
         </div>
         <p className="mt-2 text-xs font-bold text-[#fff6e0]">{loadingPct}%</p>
-        {loadError && <p className="mt-3 text-xs text-[#ff595e]">{loadError}</p>}
+        {loadError && (
+          <div className="mt-3 w-full max-w-full space-y-2.5 px-4">
+            <p className="break-all text-center text-[10px] leading-relaxed text-[#ff595e]">
+              {loadError}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setLoadingPct(0);
+                setLoadAttempt((n) => n + 1);
+              }}
+              className="pixel-btn pixel-btn-cyan px-4 py-2 text-[10px]"
+            >
+              REINTENTAR
+            </button>
+          </div>
+        )}
       </main>
     );
   }
