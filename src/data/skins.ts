@@ -58,7 +58,7 @@ export const SKINS: SkinDefinition[] = [
     wearingFrontKey: 'valentinaPsicologaWearing',
     wearingBackKey: 'valentinaPsicologaWearingBack',
     unlockCostCoins: 350,
-    requiredTrophies: 250,
+    requiredTrophies: 350,
     accentColor: '#ff595e',
     headOffsetDy: -0.025,
   },

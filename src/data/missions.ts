@@ -27,24 +27,24 @@ export interface ActiveMissionState extends MissionDefinition {
  */
 export const MISSION_SETS: MissionDefinition[][] = [
   [
-    { id: 'm1_coins', type: 'run_coins', label: 'Recoge 35 huellitas en una carrera', target: 35, rewardCoins: 45 },
-    { id: 'm1_jumps', type: 'run_jumps', label: 'Salta 8 veces en una carrera', target: 8, rewardCoins: 40 },
-    { id: 'm1_clean', type: 'run_clean_dist', label: 'Alcanza 250m sin tropezar', target: 250, rewardCoins: 60 },
+    { id: 'm1_coins', type: 'run_coins', label: 'Recoge 50 huellitas en una carrera', target: 50, rewardCoins: 65 },
+    { id: 'm1_jumps', type: 'run_jumps', label: 'Salta 12 veces en una carrera', target: 12, rewardCoins: 55 },
+    { id: 'm1_clean', type: 'run_clean_dist', label: 'Alcanza 350m sin tropezar', target: 350, rewardCoins: 90 },
   ],
   [
-    { id: 'm2_nearmiss', type: 'run_nearmiss', label: 'Haz 3 ¡CASI! en una carrera', target: 3, rewardCoins: 55 },
-    { id: 'm2_powerups', type: 'run_powerups', label: 'Recoge 2 power-ups en una carrera', target: 2, rewardCoins: 50 },
-    { id: 'm2_dist', type: 'run_dist', label: 'Corre 450m en una carrera', target: 450, rewardCoins: 70 },
+    { id: 'm2_nearmiss', type: 'run_nearmiss', label: 'Haz 5 ¡CASI! en una carrera', target: 5, rewardCoins: 80 },
+    { id: 'm2_powerups', type: 'run_powerups', label: 'Recoge 3 power-ups en una carrera', target: 3, rewardCoins: 75 },
+    { id: 'm2_dist', type: 'run_dist', label: 'Corre 650m en una carrera', target: 650, rewardCoins: 105 },
   ],
   [
-    { id: 'm3_coins', type: 'run_coins', label: 'Recoge 65 huellitas en una carrera', target: 65, rewardCoins: 75 },
-    { id: 'm3_bones', type: 'run_bones', label: 'Recoge 2 huesos para calmar a Loki', target: 2, rewardCoins: 60 },
-    { id: 'm3_combo', type: 'run_combo', label: 'Alcanza racha COMBO x4', target: 4, rewardCoins: 85 },
+    { id: 'm3_coins', type: 'run_coins', label: 'Recoge 90 huellitas en una carrera', target: 90, rewardCoins: 115 },
+    { id: 'm3_bones', type: 'run_bones', label: 'Recoge 3 huesos para calmar a Loki', target: 3, rewardCoins: 90 },
+    { id: 'm3_combo', type: 'run_combo', label: 'Alcanza racha COMBO x5', target: 5, rewardCoins: 130 },
   ],
   [
-    { id: 'm4_clean', type: 'run_clean_dist', label: 'Alcanza 450m sin tropezar', target: 450, rewardCoins: 95 },
-    { id: 'm4_jumps', type: 'run_jumps', label: 'Salta 16 veces en una carrera', target: 16, rewardCoins: 70 },
-    { id: 'm4_nearmiss', type: 'run_nearmiss', label: 'Haz 6 ¡CASI! en una carrera', target: 6, rewardCoins: 100 },
+    { id: 'm4_clean', type: 'run_clean_dist', label: 'Alcanza 650m sin tropezar', target: 650, rewardCoins: 145 },
+    { id: 'm4_jumps', type: 'run_jumps', label: 'Salta 24 veces en una carrera', target: 24, rewardCoins: 110 },
+    { id: 'm4_nearmiss', type: 'run_nearmiss', label: 'Haz 9 ¡CASI! en una carrera', target: 9, rewardCoins: 155 },
   ],
 ];
 

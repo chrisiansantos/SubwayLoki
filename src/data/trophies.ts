@@ -30,11 +30,11 @@ export const LEAGUES: LeagueDefinition[] = [
 export const TROPHY_MILESTONES: TrophyMilestone[] = [
   {
     id: 'tr_25',
-    requiredTrophies: 25,
+    requiredTrophies: 40,
     title: 'Primer Paseo',
     rewardType: 'coins',
-    rewardAmount: 60,
-    rewardLabel: '+60 Huellitas',
+    rewardAmount: 80,
+    rewardLabel: '+80 Huellitas',
   },
   {
     id: 'tr_60',
@@ -46,7 +46,7 @@ export const TROPHY_MILESTONES: TrophyMilestone[] = [
   },
   {
     id: 'tr_100',
-    requiredTrophies: 100,
+    requiredTrophies: 150,
     title: 'Liga Paseadora',
     rewardType: 'accessory',
     rewardItemId: 'loki_bandana_confetti',
@@ -54,11 +54,11 @@ export const TROPHY_MILESTONES: TrophyMilestone[] = [
   },
   {
     id: 'tr_175',
-    requiredTrophies: 175,
+    requiredTrophies: 200,
     title: 'Bono de Energía',
     rewardType: 'coins',
-    rewardAmount: 120,
-    rewardLabel: '+120 Huellitas',
+    rewardAmount: 150,
+    rewardLabel: '+150 Huellitas',
   },
   {
     id: 'tr_250',
@@ -70,15 +70,15 @@ export const TROPHY_MILESTONES: TrophyMilestone[] = [
   },
   {
     id: 'tr_350',
-    requiredTrophies: 350,
+    requiredTrophies: 380,
     title: 'Cofre Bonito',
     rewardType: 'coins',
-    rewardAmount: 180,
-    rewardLabel: '+180 Huellitas',
+    rewardAmount: 250,
+    rewardLabel: '+250 Huellitas',
   },
   {
     id: 'tr_450',
-    requiredTrophies: 450,
+    requiredTrophies: 500,
     title: 'Reina del Parque',
     rewardType: 'accessory',
     rewardItemId: 'val_headphones_pink',
@@ -94,7 +94,7 @@ export const TROPHY_MILESTONES: TrophyMilestone[] = [
   },
   {
     id: 'tr_700',
-    requiredTrophies: 700,
+    requiredTrophies: 750,
     title: 'Leyenda Urbana',
     rewardType: 'accessory',
     rewardItemId: 'loki_crown',
@@ -110,7 +110,7 @@ export const TROPHY_MILESTONES: TrophyMilestone[] = [
   },
   {
     id: 'tr_1000',
-    requiredTrophies: 1000,
+    requiredTrophies: 1100,
     title: 'Reina de Loki',
     rewardType: 'accessory',
     rewardItemId: 'val_crown',
@@ -123,6 +123,22 @@ export const TROPHY_MILESTONES: TrophyMilestone[] = [
     rewardType: 'letter',
     rewardItemId: 'letter_comodin_6',
     rewardLabel: 'Vale #6: Una cita sorpresa',
+  },
+  {
+    id: 'tr_1600',
+    requiredTrophies: 1600,
+    title: 'Cofre Real',
+    rewardType: 'coins',
+    rewardAmount: 450,
+    rewardLabel: '+450 Huellitas',
+  },
+  {
+    id: 'tr_2000',
+    requiredTrophies: 2000,
+    title: 'Corona Eterna',
+    rewardType: 'coins',
+    rewardAmount: 700,
+    rewardLabel: '+700 Huellitas',
   },
 ];
 
